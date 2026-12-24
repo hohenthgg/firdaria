@@ -83,6 +83,8 @@ O mesmo formato de exportação em texto usado nos dados deste projeto: blocos d
 2. Em **Settings → Pages → Build and deployment**: *Deploy from a branch* → branch `main` → pasta `/ (root)` → Save.
 3. O site sobe em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`. Os caminhos são todos relativos — funciona em subdiretório.
 
+A cada publicação, troque o número do `?v=` nos `<script>` do `index.html`. O navegador guarda os arquivos por até 10 minutos, e sem isso a página nova roda com o código velho.
+
 Rodar local: `python3 -m http.server` na pasta (necessário para o RAG carregar os corpora; abrindo direto do disco, tudo funciona exceto a busca completa no corpus, que cai no fallback rotulado).
 
 ## Privacidade e persistência
