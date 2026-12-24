@@ -199,7 +199,7 @@ function socRacionalidade(tipo){
 /* ---------- quadras ---------- */
 const SOC_QUADRAS={
   Alfa:{tipos:['ILE','SEI','ESE','LII'], valorados:['Ne','Si','Fe','Ti'],
-    o_que_e:'quadra que valoriza possibilidade aberta, conforto partilhado, '
+    o_que_e:'quadra que valoriza possibilidade aberta, conforto compartilhado, '
       +'clima ameno e sistema claro.'},
   Beta:{tipos:['SLE','IEI','EIE','LSI'], valorados:['Se','Ni','Fe','Ti'],
     o_que_e:'quadra que valoriza força, prognóstico, mobilização emocional e '

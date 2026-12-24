@@ -2,6 +2,27 @@
 
 ## Changelog
 
+**Revisão da interface e do cálculo**
+- **Entrada por data, hora e cidade**, com a lista de cidades no próprio
+  app. O link do Aspectarian continua valendo.
+- **O juízo do ano** (`js/juizo.js`): uma frase só, a mesma em Hoje,
+  Tempo e Revoluções, comparada por regra e com o caminho à vista.
+- **Hoje abre com uma frase.** De 735 para 235 palavras na página, no
+  mapa de exemplo. O resto abre no toque.
+- **Nenhuma aba saiu.** Dez nomes no computador, quatro no celular e o
+  "Mais".
+- **Vários mapas** no mesmo navegador, cópia automática antes da
+  atualização, aviso quando a memória está cheia ou bloqueada.
+- **Contatos entre os dois mapas** em Sinastria.
+- **Erros corrigidos:** o regente do ano nos cartões de Tempo; "regido
+  pelo Sol" em todas as datas de Preditivas; "ago → ago" nos cartões do
+  ano; a firdária depois dos 75; os graus que faltavam na roda; texto do
+  link executado como código na página.
+- **Nenhum pedido a outro servidor.** As fontes vinham do Google a cada
+  abertura. Agora moram em `fontes/`, com as licenças.
+- O que os livros discordam, e o que foi escolha minha, está em
+  `docs/divergencias.md`, seções 10 a 16.
+
 **Ciclo 2 — calibração**
 - **Contato principal por natureza.** Um ingresso nunca é o principal de
   um aglomerado havendo aspecto: lunação > ângulo > luminar/regente do
@@ -62,13 +83,21 @@ O mesmo formato de exportação em texto usado nos dados deste projeto: blocos d
 2. Em **Settings → Pages → Build and deployment**: *Deploy from a branch* → branch `main` → pasta `/ (root)` → Save.
 3. O site sobe em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`. Os caminhos são todos relativos — funciona em subdiretório.
 
+A cada publicação, troque o número do `?v=` nos `<script>` do `index.html`. O navegador guarda os arquivos por até 10 minutos, e sem isso a página nova roda com o código velho.
+
 Rodar local: `python3 -m http.server` na pasta (necessário para o RAG carregar os corpora; abrindo direto do disco, tudo funciona exceto a busca completa no corpus, que cai no fallback rotulado).
 
 ## Privacidade e persistência
-Mapas e revoluções ficam **apenas no localStorage do navegador**; nada é enviado a servidor. Backup por exportar/importar JSON na aba Dados.
+Mapas e revoluções ficam **apenas no navegador**; nada é enviado a servidor, e a página não pede nada a outro site. A cópia é um arquivo JSON, em "Mapas e cópias". Na primeira abertura depois da atualização, o app guarda sozinho uma cópia do que já havia, no IndexedDB do navegador, e deixa voltar a ela.
+
+## Créditos
+- Cidades: GeoNames, licença CC BY 4.0.
+- Letras: Inter e Cormorant Garamond, licença OFL 1.1; glifos recortados do DejaVu Sans. Os textos das licenças estão em `fontes/LICENCAS.txt`.
+- Cálculo do céu: Astronomy Engine, licença MIT.
 
 ## Limitações honestas
-- Efemérides precisas via Astronomy Engine (CDN) quando online; offline, longitudes médias aproximadas (etiquetadas).
+- As posições vêm do Astronomy Engine, guardado em `js/vendor/`. Se o arquivo não carregar, trânsitos, ciclos e revoluções ficam fechados, com aviso: o app não mostra posição aproximada.
+- O Ascendente do retorno de Saturno pode estar até 4° fora do lugar.
 - Temperamento assume hemisfério norte na estação do Sol.
 - A leitura das RS interpreta os **dados informados** (não recalcula o mapa anual); RS sem cúspides perdem os itens que dependem delas.
 - O corpus *Planetas nas Casas* não contém Mercúrio: para Mercúrio vale a linha genérica do próprio motor.
@@ -82,11 +111,11 @@ local e de um Chromium controlado por Playwright.
 ```bash
 npm install                 # traz playwright-core (só para os testes)
 npm run serve &             # python3 -m http.server 8099
-npm test                    # as quatro suítes
+npm test                    # as cinco suítes
 ```
 
 Suítes individuais: `npm run test:astrologia`, `test:tipologia`,
-`test:probabilidades`, `test:preditivas`.
+`test:probabilidades`, `test:preditivas`, `test:interface`.
 
 Variáveis de ambiente aceitas: `BASE_URL`, `CHROME_PATH`, `VIEWPORT`,
 `MAPAS` / `MAPA_URL`. Se o Chromium não estiver no caminho padrão do
@@ -230,7 +259,7 @@ foram confirmadas antes de escritas.
 
 **A tábua que o projeto chamava de “egípcia” não era egípcia.** O
 `TERMS` de `tables.js` tem Áries `♃6 ♀14 ☿21 ♂26 ♄30`; o egípcio é
-`♃6 ♀12 ☿20 ♂25 ♄30`, e diverge em onze dos doze signos. Era, de facto,
+`♃6 ♀12 ☿20 ♂25 ♄30`, e diverge nos doze signos. Era, de facto,
 a própria tábua ptolomaica — com um erro: em Virgem tinha ♂ de 18° a 24°
 e ♄ de 24° a 30°, quando a imagem dá ♄ e depois ♂. Quem tivesse um
 planeta entre 18° e 30° de Virgem via o senhor de termo errado. `TERMS`

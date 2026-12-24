@@ -19,7 +19,7 @@ const FALL ={sun:6,moon:7,mercury:11,venus:5,mars:3,jupiter:9,saturn:0};       /
    egípcios”. Não é. Ao conferi-la contra a imagem “Table of Essential
    Dignities” verificou-se que são os limites PTOLOMAICOS: Áries aqui é
    ♃6 ♀14 ☿21 ♂26 ♄30, e o egípcio é ♃6 ♀12 ☿20 ♂25 ♄30 — diverge em
-   onze dos doze signos.
+   nos doze signos.
    Coincide com a imagem em 59 dos 60 limites. O sexagésimo, Virgem,
    está ERRADO aqui: tem ♂ 18–24 e ♄ 24–30, quando a imagem dá ♄ 18–24
    e ♂ 24–30.
@@ -240,4 +240,4 @@ let CFG=(function(){
     if(j&&j.tw&&j.cw)return {tw:Object.assign({},CFG_DEF.tw,j.tw),cw:Object.assign({},CFG_DEF.cw,j.cw)};}catch(e){}
   return JSON.parse(JSON.stringify(CFG_DEF));
 })();
-function cfgSave(){try{localStorage.setItem('agx_cfg',JSON.stringify(CFG));}catch(e){}}
+function cfgSave(){return guardaGravar('agx_cfg',JSON.stringify(CFG));}

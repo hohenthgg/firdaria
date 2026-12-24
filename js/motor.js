@@ -38,7 +38,10 @@ function tempoState(d){
   const age=ageAt(d), idade=idadeCivil(d);
   const f=firdAt(age), p=profAt(idade);
   const mk=f.majorKey, sk=(f.subKey&&f.subKey!==mk&&PT_NAME[f.subKey])?f.subKey:null;
-  const rev=(typeof revNow==='function')?revNow(d):null;
+  /* o estado do ano lê sempre a revolução SOLAR: é nela que se procura o
+     regente do ano (Döşer, p. 234). O menu da Linha do tempo muda só o
+     cartão dele; antes, escolher "Lunar" lá trocava 43 de 71 acontecimentos */
+  const rev=(typeof revolutionFor==='function')?revolutionFor('solar',d):null;
   return {
     d, age, idade, f, mk, sk, p,
     lord:p.lordKey,                              // Senhor do Ano
@@ -152,12 +155,12 @@ function synthLiteral(d){
 
 /* ---------- cartão executivo do período (curto) ---------- */
 function periodExec(age){
-  const S=tempoState(new Date(BIRTH+age*365.2425*DAY)); if(!S)return null;
+  const S=tempoState(instanteDaIdade(age)); if(!S)return null;
   return {
-    agenda:PT_NAME[S.mk]?(PT_NAME[S.mk]+' — '+assuntoFird(S)):'—',
-    fase:S.sk?(PT_NAME[S.sk]+' — '+assuntoSub(S)):'a fase repete o regente do ciclo',
-    ano:casaTag(S.profHouse)+' · Senhor '+PT_NAME[S.lord],
-    ambiente:S.rev?(S.rev.label+' — '+casaTag(S.rev.ascNatalHouse)):'—', S
+    agenda:PT_NAME[S.mk]?(PT_NAME[S.mk]+': '+assuntoFird(S)):'período de nodo, sem casa regida',
+    fase:S.sk?(PT_NAME[S.sk]+': '+assuntoSub(S)):PT_NAME[S.mk]?'a fase repete o regente do ciclo':'sem subdivisão',
+    ano:casaTag(S.profHouse)+', ano de '+PT_NAME[S.lord],
+    ambiente:S.rev?(S.rev.label+': '+casaTag(S.rev.ascNatalHouse)):'—', S
   };
 }
 function execCardHTML(age,compact){

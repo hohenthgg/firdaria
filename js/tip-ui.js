@@ -35,62 +35,40 @@ const tipAviso=(curto)=>'<p class="tip-aviso">'
   +(curto||PONTE_META.limitacao_curta)
   +' <button class="tip-mais" data-tipsec="fontes">método e limites</button></p>';
 
-/* ============ 1 · VISÃO GERAL ============ */
+/* ============ 1 · A PÁGINA DO MBTI E DA SOCIÔNICA ============
+   Uma frase, os três tipos que chegaram mais perto em cada sistema e, em
+   dobras, as outras cinco seções. Antes eram seis abas no mesmo nível das
+   de Eneagrama, DISC e Socoa, e a resposta aparecia duas vezes. */
+const TIP_DOBRAS=[
+  ['refinar','Responder perguntas para desempatar'],
+  ['hipoteses','O que sustenta e o que contraria cada tipo'],
+  ['funcoes','As funções e os elementos, um por um'],
+  ['comparacao','Onde o MBTI e a Sociônica se parecem e onde não'],
+  ['fontes','Fontes, método e limites']];
+const TIP_ABERTAS=new Set();
 function tipVisaoGeral(){
   const I=tipInferir(); if(!I)return tipVazio();
-  const card=(titulo,sub,inf,rotuloTipo,nomeDe)=>{
-    if(inf.insuficiente){
-      return '<article class="tip-c tip-insuf"><header><em>'+titulo+'</em><i>'+sub+'</i></header>'
-        +'<div class="tip-nada"><b>Evidência insuficiente</b>'
-        +'<p>'+inf.porqueInsuficiente+'. O app não escolhe um candidato quando os '
-        +'testemunhos não o separam dos demais — e não preenche a lacuna com um '
-        +'valor médio.</p></div>'
-        +(inf.ranking.length?('<p class="tip-ord">Ordenação parcial, sem conclusão: '
-          +inf.ranking.map(r=>r.tipo).join(' · ')+'</p>'):'')
-        +'</article>';
-    }
-    const p=inf.principal, a=inf.alternativa, t=inf.terceira||inf.ranking[2]||null;
-    /* os dois motores guardam o detalhe em campos próprios: o MBTI por
-       posição da pilha, a Sociônica por posição do Modelo A */
-    const just=(rotuloTipo==='mbti'
-      ? (p.porProcesso||[]).filter(x=>x.apoio>0).slice(0,2)
-          .map(x=>x.processo+' em posição '+MBTI_POSICOES[x.posicao].rotulo)
-      : (p.sustentadas||[]).filter(x=>x.apoio>0).slice(0,2)
-          .map(x=>x.elemento+' em posição '+x.nome)
-      ).join(' e ');
-    return '<article class="tip-c"><header><em>'+titulo+'</em><i>'+sub+'</i></header>'
-      +'<div class="tip-princ"><b>'+p.tipo+'</b>'
-        +(nomeDe?('<span>'+nomeDe(p)+'</span>'):'')+'</div>'
-      +'<p class="tip-just">'+(just?('Sustentado sobretudo por '+just+'.')
-        :'Nenhum processo isolado sustenta a escolha; a ordenação vem do conjunto.')+'</p>'
-      +'<ul class="tip-alt">'
-        +(a?('<li><span>alternativa</span><b>'+a.tipo+'</b><em>margem de '
-            +inf.margem.toFixed(2)+'</em></li>'):'')
-        +(t?('<li><span>terceira</span><b>'+t.tipo+'</b></li>'):'')
-      +'</ul>'
-      +(inf.sensibilidade.estavel?'':'<p class="tip-inst">'+inf.sensibilidade.nota+'</p>')
-      +'<button class="tip-mais" data-tipsec="hipoteses">ver o que sustenta e o que contraria</button>'
-      +'</article>';
-  };
-  return '<section class="tps">'
-    +tipAviso('Hipótese exploratória a partir do mapa. Não é medida, não é '
-      +'diagnóstico, e não existe conversão validada de mapa natal em tipo.')
-    +'<div class="tip-cards">'
-      +card('MBTI','convenção de dinâmica de tipo declarada', I.mbti, 'mbti',
-        p=>MBTI_FRASE_CURTA[p.tipo]||'')
-      +card('Sociônica','Modelo A · inferência independente', I.soc, 'soc',
-        p=>(SOC_FRASE[p.tipo]||p.nome)+' — quadra '+p.quadra+', tipo '
-           +p.racionalidade.rotulo)
-    +'</div>'
-    +'<p class="tip-nota">Os dois candidatos acima foram produzidos por motores '
-      +'separados, com regras próprias. Não há no app nenhuma conversão de letras '
-      +'MBTI em sociotipo, e nenhum dos dois foi ajustado para concordar com o outro.</p>'
-    +'</section>';
+  const M=I.mbti, S=I.soc, mOk=!M.insuficiente&&M.principal, sOk=!S.insuficiente&&S.principal;
+  const lead=mOk&&sOk
+    ? 'O seu mapa chega mais perto de <em>'+M.principal.tipo+'</em> no MBTI e de <em>'+S.principal.tipo+'</em> na Sociônica.'
+    : mOk ? 'No MBTI, o seu mapa chega mais perto de <em>'+M.principal.tipo+'</em>. Na Sociônica, nenhum tipo se separa dos outros.'
+    : sOk ? 'Na Sociônica, o seu mapa chega mais perto de <em>'+S.principal.tipo+'</em>. No MBTI, nenhum tipo se separa dos outros.'
+    : 'O seu mapa não aponta <em>um tipo só</em>.';
+  const col=(tit,inf,ok,frase)=>'<div><h3>'+tit+'</h3><p class="tip-est1">'
+      +(ok?('Vantagem de '+inf.margem.toFixed(1).replace('.',',')+' sobre o segundo'+(inf.sensibilidade.estavel?'.':'. Uma regra a menos já muda a ordem.'))
+          :'Evidência insuficiente: '+(inf.ranking.length?'estes três ficaram empatados na frente.':'o mapa não traz sinais para este sistema.'))+'</p>'
+    +'<ol class="tip-perto">'+inf.ranking.slice(0,3).map((r,i)=>'<li'+(i===0&&ok?' class="on"':'')+'><b>'+r.tipo+'</b><span>'+(frase[r.tipo]||'')+'</span></li>').join('')+'</ol></div>';
+  return '<div class="tps tip-v"><p class="tp-lead">'+lead+'</p>'
+    +'<p>'+(mOk&&sOk?'São duas contas separadas, com regras próprias: uma não corrige a outra.'
+        :'Quando os testemunhos empatam, o app mostra quem chegou mais perto e para aí. Quem desempata é você: responda às perguntas abaixo.')
+      +' É hipótese exploratória: não existe conversão validada de mapa natal em tipo.</p>'
+    +'<div class="tip-dois">'+col('MBTI',M,mOk,MBTI_FRASE_CURTA)+col('Sociônica',S,sOk,SOC_FRASE)+'</div></div>'
+    +TIP_DOBRAS.map(([id,t])=>'<details class="dob" data-tipdob="'+id+'"'+(TIP_ABERTAS.has(id)?' open':'')+'>'
+      +'<summary data-tptab="'+id+'">'+t+'</summary><div>'+(TIP_ABERTAS.has(id)?tpSecao(id):'')+'</div></details>').join('');
 }
 function tipVazio(){
-  return '<section class="tps"><p class="tip-nada">Importe um mapa natal para que '
-    +'a camada tipológica tenha fatos com que trabalhar. Sem mapa não há hipótese — '
-    +'e nenhuma é inventada no lugar.</p></section>';
+  return '<section class="tps"><p class="tip-nada">Monte o seu mapa primeiro: '
+    +'sem ele não há hipótese, e o app não inventa nenhuma no lugar.</p></section>';
 }
 
 /* ============ 2 · FUNÇÕES E ELEMENTOS ============ */
@@ -398,7 +376,7 @@ function tipFontes(){
   h+='<h4 class="tip-h4">Mal-entendidos que o app se recusa a cometer</h4>'
     +'<ul class="tip-mal">'
     +JUNG_MAL_ENTENDIDOS.concat(MBTI_MAL_ENTENDIDOS,SOC_MAL_ENTENDIDOS)
-      .map(m=>'<li><b>'+m.erro+'</b> — '+m.porque+'</li>').join('')
+      .map(m=>'<li><b>'+m.erro+'</b>: '+m.porque+'</li>').join('')
     +'</ul>';
   /* o registro das regras aplicadas, com versão e proveniência */
   if(I){
@@ -410,7 +388,7 @@ function tipFontes(){
         +'</b> <i>v'+R.versao+'</i> <span>'+(usadas.has(R.id)?'aplicada':'não aplicada')+'</span></summary>'
         +'<p><em>sistema:</em> '+R.sistema+' · '+R.escola+'</p>'
         +'<p><em>condições:</em> configuração de pelo menos '+R.minimo
-          +' destes sinais — '+R.sinais.map(x=>x.texto).join(' · ')+'</p>'
+          +' destes sinais: '+R.sinais.map(x=>x.texto).join(' · ')+'</p>'
         +'<p><em>leitura astrológica (fonte):</em> '+R.leitura+'</p>'
         +'<p><em>fontes:</em> '+R.fontesNatais.map(f=>f.autor+', <i>'+f.obra+'</i>'
           +(f.loc?(' — '+f.loc):'')).join('; ')+'</p>'

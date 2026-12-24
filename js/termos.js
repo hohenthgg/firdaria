@@ -26,7 +26,7 @@
 const TERMO_NOTA_MENOR=
   'O termo é dignidade menor: qualifica a administração de um grau, e não '
   +'substitui domicílio, exaltação nem um senhor do tempo. Uma coincidência '
-  +'entre o senhor do termo e um senhor do tempo é confirmação MENOR.';
+  +'entre o senhor do termo e um senhor do tempo é uma confirmação menor.';
 
 /* ---------- os sistemas ----------
    `limites` é uma lista de 12 signos; cada signo tem 5 pares
@@ -72,7 +72,7 @@ const TERM_SYSTEMS={
        o projeto como “a tábua egípcia”. Ao conferir a imagem contra ela,
        verificou-se que TERMS NÃO É EGÍPCIA: é a própria tábua
        ptolomaica. Áries em TERMS é ♃6 ♀14 ☿21 ♂26 ♄30; o egípcio é
-       ♃6 ♀12 ☿20 ♂25 ♄30. Diverge em onze dos doze signos. O projeto
+       ♃6 ♀12 ☿20 ♂25 ♄30. Diverge nos DOZE signos. O projeto
        vinha portanto a usar os limites da imagem o tempo todo, com o
        nome errado — e o aviso de “recuo para o egípcio” que aparecia na
        tela descrevia mal o que de facto acontecia.
@@ -82,12 +82,8 @@ const TERM_SYSTEMS={
        partir de uma fonte conferida, no mesmo formato acima. */
     transcrito:false,
     limites:null,
-    porQue:'A tábua que este projeto rotulava de egípcia (TERMS, em '
-      +'tables.js) não é egípcia: é a ptolomaica, e diverge da egípcia '
-      +'verdadeira em onze dos doze signos. O rótulo foi retirado em vez de '
-      +'servir limites ptolomaicos sob o nome de outra escola. A opção '
-      +'volta assim que uma tábua egípcia conferida for transcrita em '
-      +'TERM_SYSTEMS.egyptian.limites.'
+    porQue:'A tábua que aparecia aqui com o nome de egípcia era a ptolomaica. '
+      +'As duas diferem nos doze signos, e a egípcia só volta depois de conferida com uma fonte.'
   }
 };
 

@@ -54,7 +54,7 @@ const PROB_PESOS={
   documentacao:
     'Cada testemunho entra uma única vez, identificado por originId. As '
     +'camadas lentas (firdária, subfirdária, profecção) só somam quando o '
-    +'trânsito do dia toca o mesmo planeta ou a mesma casa — não geram pico '
+    +'trânsito do dia toca o mesmo planeta ou a mesma casa: não geram pico '
     +'por si, porque permanecem ativas durante meses ou anos. O peso do termo '
     +'é o menor de todos, por construção: é dignidade menor e confirmação '
     +'menor.'
@@ -170,6 +170,12 @@ function dailyTransitEvents(localDate, timezone, opts){
                             new Date(reg.minT), 400);
       if(janela)exatosNoDia=janela.exatos.filter(t=>t>=ini&&t<fim);
     }catch(e){ janela=null; }
+    /* a Lua é amostrada de 10 em 10 minutos: quando o aspecto perfaz no dia, o menor
+       orbe é o do instante exato, e não o da amostra ao lado (errava até 0,05°) */
+    if(exatosNoDia.length){
+      const t=exatosNoDia.reduce((m,x)=>Math.abs(x-reg.minT)<Math.abs(m-reg.minT)?x:m), orb=dv(t);
+      if(orb<reg.minOrb){reg.minOrb=orb; reg.minT=t;}
+    }
     /* ingresso em novo termo dentro do dia */
     const termoIni=(typeof termSegment==='function')?termSegment(tlon(bn,new Date(ini))):null;
     const termoFim=(typeof termSegment==='function')?termSegment(tlon(bn,new Date(fim-1))):null;
@@ -208,9 +214,9 @@ function termAdministration(event, temporalState){
   const S=temporalState;
   const coincide=[];
   if(S){
-    if(S.mk===adm)coincide.push({tipo:'firdária', texto:'é também o senhor da firdária maior'});
-    if(S.sk===adm)coincide.push({tipo:'subfirdária', texto:'é também o senhor da subfirdária'});
-    if(S.lord===adm)coincide.push({tipo:'senhor do ano', texto:'é também o Senhor do Ano'});
+    if(S.mk===adm)coincide.push({tipo:'firdária', texto:'rege também a firdária maior'});
+    if(S.sk===adm)coincide.push({tipo:'subfirdária', texto:'rege também a subfirdária'});
+    if(S.lord===adm)coincide.push({tipo:'senhor do ano', texto:'rege também o ano'});
   }
   const p=(typeof NATAL!=='undefined'&&NATAL)?NATAL.pts[adm]:null;
   let cond=null;
@@ -284,7 +290,7 @@ function themeEvidence(event, temporalState, opts){
   add('contato:'+event.originId,
     vital?PROB_PESOS.contatoVital:PROB_PESOS.contatoComum,
     PT_NAME[trans]+' '+event.aspectGl+' '+event.targetNome
-    +(vital?' — ponto vital do mapa':''),
+    +(vital?', ponto vital do mapa':''),
     {source:'transito'});
 
   /* — proximidade e exatidão — */
@@ -343,7 +349,7 @@ function themeEvidence(event, temporalState, opts){
     if(peso>PROB_TETO_TERMO)peso=PROB_TETO_TERMO;   // invariante
     add('termo:'+adm.administrador+':'+event.originId, peso,
       adm.frase+(adm.coincidencias.length
-        ? ' — e '+adm.coincidencias.map(c=>c.texto).join(', ')+' (confirmação menor)'
+        ? '. '+adm.nome+' '+adm.coincidencias.map((c,i)=>i?c.texto.replace('rege também ',''):c.texto).join(' e ')+' (confirmação menor)'
         : ''),
       {source:'termo', termAdministrator:adm.administrador});
     ev.forEach(x=>{ if(x.termAdministrator==null)x.termAdministrator=adm.administrador; });

@@ -91,15 +91,21 @@ function pvFrame(){
   return PV_FRAME;
 }
 /* impressão digital de tudo que, mudando, obriga a recalcular */
+let PV_FP=null;
 function pvFingerprint(){
   if(typeof NATAL==='undefined'||!NATAL)return 'vazio';
   let pl=''; try{const p=STATE&&STATE.natal&&STATE.natal.place;
     if(p)pl=(p.lat||'')+','+(p.lon||'');}catch(e){}
-  return [BIRTH,
+  /* é pedida a cada contato avaliado: só se remonta quando algo mudou de fato */
+  let soma=NATAL.asc*3+NATAL.mc*7; PV_PL.forEach((k,i)=>{if(NATAL.pts[k])soma+=NATAL.pts[k].lon*(i+11);}); NATAL.cusps.forEach((c,i)=>{soma+=(c||0)*(i+29);});
+  const M=PV_FP; if(M&&M.n===NATAL&&M.soma===soma&&M.b===BIRTH&&M.pl===pl&&M.a===PV_METODO&&M.k===PV_KEY&&M.s===PV_SENT)return M.v;
+  const v=[BIRTH,
     NATAL.asc.toFixed(6), NATAL.mc.toFixed(6),
     NATAL.cusps.map(c=>c==null?'x':c.toFixed(4)).join('|'),
     PV_PL.map(k=>NATAL.pts[k]?NATAL.pts[k].lon.toFixed(6):'x').join('|'),
     pl, PV_METODO, PV_KEY, PV_SENT].join('§');
+  PV_FP={n:NATAL,soma,b:BIRTH,pl,a:PV_METODO,k:PV_KEY,s:PV_SENT,v};
+  return v;
 }
 
 /* ---- posição de um ponto no círculo diurno ----
@@ -456,23 +462,23 @@ function pvConfirmacoes(it,comTransito){
   const E=pvEnvolvidos(it), out=[];
   let S=null; try{S=tempoState(it.data);}catch(e){}
   if(!S)return out;
-  const push=(k,via,txt)=>out.push({k,via,txt});
-  if(E.pls.includes(S.lord))push('profecção','planeta','Senhor do Ano é '+PT_NAME[S.lord]);
+  const push=(k,via,txt,pl)=>out.push({k,via,txt,pl:pl||null});
+  if(E.pls.includes(S.lord))push('profecção','planeta','Senhor do Ano é '+PT_NAME[S.lord],S.lord);
   else if(E.casas.includes(S.profHouse))push('profecção','casa','profecção da '+ordinal(S.profHouse));
   if(E.pls.includes(S.mk)||E.pls.includes(S.sk))
-    push('firdária','planeta','firdária de '+(PT_NAME[S.mk]||'—')+(S.sk?(' / '+PT_NAME[S.sk]):''));
+    push('firdária','planeta','firdária de '+(PT_NAME[S.mk]||'—')+(S.sk?(' / '+PT_NAME[S.sk]):''),E.pls.includes(S.mk)?S.mk:('sub:'+S.sk));
   else if(S.rulesMk.some(h=>E.casas.includes(h))||S.rulesSk.some(h=>E.casas.includes(h)))
     push('firdária','casa','a firdária administra a mesma casa');
   if(S.rev){
     if(E.pls.includes(S.rev.ascRuler)||E.pls.includes(S.rev.planetKey))
-      push('revolução','planeta','Revolução '+S.rev.label+' regida por '+PT_NAME[S.rev.ascRuler]);
+      push('revolução','planeta','Revolução '+S.rev.label+' regida por '+PT_NAME[S.rev.ascRuler],E.pls.includes(S.rev.ascRuler)?S.rev.ascRuler:null);
     else if(E.casas.includes(S.rev.ascNatalHouse))
       push('revolução','casa','Asc da Revolução na '+ordinal(S.rev.ascNatalHouse)+' natal');
   }
   if(comTransito){
     try{const h=transitHits(it.data).filter(x=>x.orb<3&&(E.pls.includes(x.tKey)||E.pls.includes(x.nk)))
           .sort((a,b)=>a.orb-b.orb)[0];
-        if(h)push('trânsito','planeta',PT_NAME[h.tKey]+' '+h.gl+' '+h.np.nm+' natal ('+fmtOrb(h.orb)+')');
+        if(h)push('trânsito','planeta',PT_NAME[h.tKey]+' '+h.gl+' '+h.np.nm+' natal ('+fmtOrb(h.orb)+')',h.tKey);
     }catch(e){}
   }
   return out;
@@ -683,11 +689,11 @@ const PV_EVT={
     que é outro acontecimento — e não o mesmo acontecimento em condições
     difíceis. Um filho nascido aos 19 anos é 5ª casa tensa: é um filho,
     em condições difíceis, e não uma prova amorosa. */
- 5:{s:'Romance, filho ou criação ganhando corpo',
-    t:'Romance, filho ou criação — em condições difíceis',
+ 5:{v:['Filhos, romance ou criação tendem a ganhar corpo','Filhos e criação tendem a pedir esforço'],
+    s:'Romance, filho ou criação ganhando corpo',
+    t:'Romance, filho ou criação, em condições difíceis',
     ds:'Início de romance, filhos ou uma criação importante saindo do papel.',
-    dt:'Romance, filho ou criação importante chegando por caminho difícil, '
-      +'com custo, pressa ou fora do tempo planeado.'},
+    dt:'Um romance, um filho ou uma criação tende a chegar por caminho difícil: com custo, com pressa ou fora do tempo planejado.'},
  6:{s:'Novo regime de trabalho e rotina',t:'Rotina e corpo exigindo ajuste',
     ds:'Mudança concreta no dia a dia de trabalho, na equipe ou nos hábitos de saúde.',
     dt:'Carga de trabalho e cuidado com o corpo tendem a impor limites novos.'},
@@ -1110,25 +1116,25 @@ function pvTierCluster(C){
    vocabulário genérico por casa (PV_EVT). */
 const PV_ASSIN=[
  {c:7, pls:['venus','moon'], extra:C=>C.casasProm.includes(5)||['venus','moon'].includes(C.promPl),
-  s:'Começa um relacionamento amoroso', t:'O relacionamento entra em crise e tende a ser encerrado ou renegociado a fundo',
+  v:['Um relacionamento tende a começar','Um relacionamento tende a passar por crise ou acerto de contas'], s:'Começa um relacionamento amoroso', t:'O relacionamento entra em crise e tende a ser encerrado ou renegociado a fundo',
   ds:'Entrada de uma pessoa nova, com potencial de vínculo que dura.',
   dt:'Um vínculo existente tende a passar por afastamento, ruptura ou renegociação profunda.'},
  {c:7, pls:['saturn','mercury'], extra:C=>C.casasProm.some(h=>h===2||h===10),
-  s:'Assina contrato ou entra em sociedade', t:'Sociedade ou contrato tende a ser rompido ou renegociado',
+  v:['Um contrato ou uma sociedade tende a se firmar','Um contrato ou uma sociedade tende a pedir revisão'], s:'Assina contrato ou entra em sociedade', t:'Sociedade ou contrato tende a ser rompido ou renegociado',
   ds:'Um acordo formal — societário, comercial ou de trabalho — tende a ser firmado.',
   dt:'Um acordo formal existente tende a ser desfeito ou reescrito sob pressão.'},
- {c:7, s:'Um vínculo importante muda de patamar', t:'Um vínculo importante é posto à prova',
+ {c:7, v:['O casamento ou uma sociedade tende a ganhar forma nova','O casamento ou uma sociedade tende a pedir renegociação'], s:'Um vínculo importante muda de patamar', t:'Um vínculo importante é posto à prova',
   ds:'Relação afetiva ou societária tende a ganhar forma nova.',
   dt:'Relação afetiva ou societária tende a exigir renegociação.'},
  {c:10, pls:['jupiter','sun'], cls:'harm',
-  s:'Promoção ou aumento de autoridade', t:'Cobrança pública sobre a posição alcançada',
+  v:['A carreira tende a subir um degrau','A sua posição tende a ser cobrada em público'], s:'Promoção ou aumento de autoridade', t:'Cobrança pública sobre a posição alcançada',
   ds:'Reconhecimento, promoção ou ganho visível de autoridade na carreira.',
   dt:'A posição conquistada tende a ser cobrada em público.'},
  {c:10, pls:['mars','saturn'],
-  s:'Sai da função atual e assume outra posição', t:'Encerramento de ciclo profissional sob pressão',
+  v:['A carreira tende a trocar de função','Um ciclo da carreira tende a se encerrar'], s:'Sai da função atual e assume outra posição', t:'Encerramento de ciclo profissional sob pressão',
   ds:'Saída do posto atual e entrada em nova função ou direção.',
   dt:'O ciclo profissional vigente tende a ser encerrado — por corte, atrito ou esgotamento.'},
- {c:10, s:'Muda de função ou de direção profissional', t:'Virada profissional sob pressão',
+ {c:10, v:['A carreira tende a mudar de função ou de direção','A carreira tende a pedir uma virada, sob pressão'], s:'Muda de função ou de direção profissional', t:'Virada profissional sob pressão',
   ds:'Troca de função, de área ou de direção de carreira.',
   dt:'Posição e reputação tendem a ser reestruturadas.'},
  /* a Lua só vota em 4ª se REGE a 4ª ou está nela: o gatilho anterior
@@ -1136,118 +1142,122 @@ const PV_ASSIN=[
     Lua toca quase tudo ao longo de uma vida */
  {c:4, extra:C=>C.pls.includes(NATAL.rulers[4])
     ||C.pls.some(p=>NATAL.pts[p]&&NATAL.pts[p].h===4)||C.moverAng,
-  s:'Muda de residência', t:'Mudança de residência ou reconfiguração forçada do lar',
+  v:['A casa ou a família tende a mudar','A casa tende a ser mexida: mudança, obra ou acerto de família'], s:'Muda de residência', t:'Mudança de residência ou reconfiguração forçada do lar',
   ds:'Mudança de endereço ou alteração concreta do núcleo doméstico.',
   dt:'A base doméstica tende a ser mexida — mudança, obra ou renegociação familiar.'},
- {c:4, s:'A base doméstica muda de configuração', t:'Tensão doméstica pedindo rearranjo',
+ {c:4, v:['A casa e a família tendem a se reorganizar','A casa e a família tendem a pedir rearranjo'], s:'A base doméstica muda de configuração', t:'Tensão doméstica pedindo rearranjo',
   ds:'Casa, família de origem ou raízes tendem a se reorganizar.',
   dt:'Casa e família tendem a concentrar a tensão do período.'},
- {c:2, s:'Passa a ganhar por uma nova fonte de renda', t:'Corte de renda pedindo reorganização',
+ {c:2, v:['O dinheiro tende a vir por uma fonte nova','O dinheiro tende a apertar e a pedir reorganização'], s:'Passa a ganhar por uma nova fonte de renda', t:'Corte de renda pedindo reorganização',
   ds:'Nova fonte de dinheiro ou mudança na estrutura da renda.',
   dt:'A renda tende a ser cortada ou reestruturada.'},
- {c:9, s:'Viagem longa, mudança de cidade ou início de formação superior', t:'Planos de longe são revistos',
+ {c:9, v:['Uma viagem longa, um estudo superior ou outra cidade tende a sair do papel','Viagens e estudos longos tendem a ser adiados ou refeitos'], s:'Viagem longa, mudança de cidade ou início de formação superior', t:'Planos de longe são revistos',
   ds:'Período longe da base, formação superior ou virada de convicções.',
   dt:'Viagem, formação ou publicação tendem a ser adiadas ou refeitas.'},
- {c:3, s:'Inicia curso, publicação ou novo circuito de comunicação', t:'Prazos e papéis concentram o esforço',
+ {c:3, v:['Um curso, um texto ou um contrato tende a começar','Prazos, papéis ou irmãos tendem a pedir esforço'], s:'Inicia curso, publicação ou novo circuito de comunicação', t:'Prazos e papéis concentram o esforço',
   ds:'Estudo, escrita, contrato de comunicação ou rotina nova de trajetos.',
   dt:'Documentos, irmãos e deslocamentos tendem a exigir atenção contínua.'},
  /* assinatura de 5ª pelo REGENTE, e não só por quem ocupa a casa: o
     motor só tinha entradas por casa ocupada, e um contato contra o
     regente da 5ª não encontrava vocabulário próprio */
  {c:5, extra:C=>C.pls.indexOf(NATAL.rulers[5])>=0,
-  s:'Filho, gravidez ou criação ganhando corpo',
-  t:'Filho, gravidez ou criação — chegando por caminho difícil',
-  ds:'Nascimento, gravidez ou uma criação importante saindo do papel.',
-  dt:'Filho ou criação importante chegando com custo, pressa ou fora do tempo planeado — '
-    +'o assunto é o mesmo, muda a condição em que aparece.'},
+  v:['Filhos, romance ou criação tendem a ganhar corpo','Filhos e criação tendem a pedir esforço'], s:'Filho, romance ou criação ganhando corpo',
+  t:'Filho, romance ou criação, por caminho difícil',
+  ds:'Um filho, um romance ou uma criação tende a ganhar corpo.',
+  dt:'Um filho, um romance ou uma criação tende a chegar com custo, com pressa ou fora do tempo planejado.'},
  {c:5, pls:['venus','moon','jupiter','sun'],
-  s:'Romance, gravidez ou obra criativa saindo do papel',
-  t:'Romance, filho ou criação — em condições difíceis',
+  v:['Romance, filhos ou uma obra tendem a sair do papel','Romance, filhos ou uma obra tendem a pedir esforço'], s:'Romance, filho ou obra criativa saindo do papel',
+  t:'Romance, filho ou criação, em condições difíceis',
   ds:'Romance novo, filhos ou uma criação importante ganhando corpo.',
-  dt:'Romance, filho ou criação chegando por caminho difícil, com custo ou fora de hora.'},
+  dt:'Um romance, um filho ou uma criação tende a chegar por caminho difícil, com custo ou fora de hora.'},
  /* assinaturas por REGENTE nas outras casas de pessoa — mesma lacuna */
  {c:4, extra:C=>C.pls.indexOf(NATAL.rulers[4])>=0,
-  s:'A casa ou um dos pais entra em primeiro plano',
+  v:['A casa ou um dos pais tende a tomar o centro','A casa ou um dos pais tende a concentrar a pressão'], s:'A casa ou um dos pais entra em primeiro plano',
   t:'A casa ou um dos pais entra em primeiro plano, sob tensão',
-  ds:'Mudança concreta na base doméstica, ou um dos pais tomando o centro do período.',
-  dt:'Base doméstica ou um dos pais concentrando a pressão do período.'},
+  ds:'A casa, ou um dos pais, tende a tomar o centro do período.',
+  dt:'A casa, ou um dos pais, tende a concentrar a pressão do período.'},
  {c:10, extra:C=>C.pls.indexOf(NATAL.rulers[10])>=0,
-  s:'A posição pública, ou a mãe, entra em primeiro plano',
+  v:['A carreira ou a mãe tende a tomar o centro','A carreira ou a mãe tende a concentrar a cobrança'], s:'A posição pública, ou a mãe, entra em primeiro plano',
   t:'A posição pública, ou a mãe, entra em primeiro plano sob cobrança',
-  ds:'Movimento de carreira e reputação, ou a mãe tomando o centro do período.',
-  dt:'Carreira ou a mãe concentrando a cobrança do período.'},
+  ds:'A carreira, ou a mãe, tende a tomar o centro do período.',
+  dt:'A carreira, ou a mãe, tende a concentrar a cobrança do período.'},
  {c:7, extra:C=>C.pls.indexOf(NATAL.rulers[7])>=0,
-  s:'O parceiro ou sócio entra em primeiro plano',
+  v:['O casamento ou uma sociedade tende a tomar o centro','O casamento ou uma sociedade tende a passar por atrito'], s:'O parceiro ou sócio entra em primeiro plano',
   t:'O parceiro ou sócio entra em primeiro plano, em atrito',
-  ds:'Vínculo a dois ganhando forma nova, por iniciativa própria ou do outro.',
-  dt:'Vínculo a dois exigindo renegociação, por atrito declarado.'},
+  ds:'O vínculo a dois tende a ganhar forma nova, por sua iniciativa ou pela do outro.',
+  dt:'O vínculo a dois tende a exigir renegociação, com atrito às claras.'},
  {c:3, extra:C=>C.pls.indexOf(NATAL.rulers[3])>=0,
-  s:'Irmãos, estudos ou a palavra entram em primeiro plano',
+  v:['Um irmão, um curso ou um texto tende a tomar o centro','Um irmão, um prazo ou um documento tende a pesar'], s:'Irmãos, estudos ou a palavra entram em primeiro plano',
   t:'Irmãos, estudos ou a palavra entram em primeiro plano, sob pressão',
-  ds:'Irmão, curso, escrita ou trajeto curto tomando o centro do período.',
-  dt:'Irmão, prazo ou documento concentrando a pressão do período.'},
- {c:1, s:'Redefine visivelmente a própria direção pessoal', t:'Redefinição pessoal sob pressão',
+  ds:'Um irmão, um curso, a escrita ou os trajetos curtos tendem a tomar o centro do período.',
+  dt:'Um irmão, um prazo ou um documento tende a concentrar a pressão do período.'},
+ {c:1, v:['A sua postura e o seu rumo tendem a mudar','O seu rumo tende a ser revisto, sob pressão'], s:'Redefine visivelmente a própria direção pessoal', t:'Redefinição pessoal sob pressão',
   ds:'Mudança visível de postura, de corpo ou de rumo pessoal.',
   dt:'O modo de conduzir a própria vida tende a ser revisto sob pressão.'},
- {c:6, s:'Muda o regime de trabalho e de rotina', t:'Rotina e corpo exigindo ajuste',
+ {c:6, v:['O trabalho e a rotina tendem a mudar','O trabalho e a rotina tendem a pesar'], s:'Muda o regime de trabalho e de rotina', t:'Rotina e corpo exigindo ajuste',
   ds:'Mudança concreta no dia a dia de trabalho ou nos hábitos de saúde.',
   dt:'Carga de trabalho e cuidado com o corpo tendem a impor limites.'},
- {c:8, s:'Herança, financiamento ou partilha muda de figura', t:'Aperto em dívidas e recursos de terceiros',
+ {c:8, v:['Herança, financiamento ou partilha tende a andar a seu favor','Dívidas e partilhas tendem a apertar'], s:'Herança, financiamento ou partilha muda de figura', t:'Aperto em dívidas e recursos de terceiros',
   ds:'Recursos compartilhados tendem a ser reorganizados a favor.',
   dt:'Dívidas e partilhas tendem a concentrar a tensão.'},
- {c:11, s:'Entra em novo grupo ou ganha um apoio decisivo', t:'Reconfiguração de amizades e apoios',
-  ds:'Grupo, amigo ou apoio novo abrindo caminho concreto.',
+ {c:11, v:['Um grupo ou um apoio novo tende a abrir caminho','Amigos e alianças tendem a ser filtrados'], s:'Entra em novo grupo ou ganha um apoio decisivo', t:'Reconfiguração de amizades e apoios',
+  ds:'Um grupo, um amigo ou um apoio novo tende a abrir caminho.',
   dt:'Alianças tendem a ser filtradas; algumas saem.'},
- {c:12, s:'Período de bastidores, preparação ou recolhimento', t:'Desgaste silencioso pedindo pausa',
+ {c:12, v:['Um trabalho reservado tende a pedir o seu tempo','O desgaste tende a pedir uma pausa'], s:'Período de bastidores, preparação ou recolhimento', t:'Desgaste silencioso pedindo pausa',
   ds:'Trabalho interno ou projeto reservado, longe de cena.',
   dt:'O período tende a pedir recolhimento e encerramentos discretos.'}];
 /* na infância o mapa se manifesta pelo ambiente e pela família;
    na juventude, pelas primeiras versões próprias dos assuntos */
 const PV_EVT_INF={
- 1:{s:'Mudança visível de fase na infância',t:'Fase exigente para o corpo e o temperamento',
+ 1:{v:['O corpo e o jeito tendem a mudar de fase','O corpo e o temperamento tendem a pedir mais cuidado'], s:'Mudança visível de fase na infância',t:'Fase exigente para o corpo e o temperamento',
     ds:'Crescimento, mudança de aparência ou de lugar dentro da família.',
     dt:'Saúde, adaptação ou temperamento da criança tendem a exigir cuidado extra.'},
- 2:{s:'A base material da família muda',t:'Aperto material no ambiente de criação',
+ 2:{v:['O dinheiro da família tende a mudar de patamar','O dinheiro da família tende a apertar'], s:'A base material da família muda',t:'Aperto material no ambiente de criação',
     ds:'A condição material em volta da criança tende a mudar de patamar.',
     dt:'A vida material da casa tende a passar por corte e rearranjo.'},
- 3:{s:'Escola nova, alfabetização ou mundo que se abre',t:'Mudança ou dificuldade no ciclo escolar',
-    ds:'Estudo, fala e trajetos curtos ganhando papel central na fase.',
+ 3:{v:['A escola e a fala tendem a tomar o centro','A escola ou os irmãos tendem a pedir esforço'], s:'Escola nova, alfabetização ou mundo que se abre',t:'Mudança ou dificuldade no ciclo escolar',
+    ds:'O estudo, a fala e os trajetos curtos tendem a ganhar papel central na fase.',
     dt:'Escola, irmãos ou deslocamentos tendem a concentrar o esforço.'},
- 4:{s:'Mudança de casa ou do núcleo familiar',t:'Reconfiguração forçada do lar',
+ 4:{v:['A casa da família tende a mudar','A casa da família tende a ser mexida'], s:'Mudança de casa ou do núcleo familiar',t:'Reconfiguração forçada do lar',
     ds:'Mudança de endereço ou alteração concreta do núcleo doméstico.',
     dt:'A base doméstica tende a ser mexida — mudança, separação ou rearranjo.'},
- 5:{s:'Brincadeira, arte ou criação ganhando papel central',t:'Prova nos afetos e na expressão da criança',
+ 5:{v:['Brincadeiras e criações tendem a marcar a fase','Brincadeiras e criações tendem a ser contidas'], s:'Brincadeira, arte ou criação ganhando papel central',t:'Prova nos afetos e na expressão da criança',
     ds:'Expressão própria, jogos e criações tendem a marcar a fase.',
     dt:'A expressão da criança tende a ser testada ou contida.'},
- 6:{s:'Rotina e saúde mudam de regime',t:'Saúde ou rotina exigindo atenção',
+ 6:{v:['A rotina e os hábitos tendem a mudar','A rotina tende a pedir atenção'], s:'Rotina e saúde mudam de regime',t:'Saúde ou rotina exigindo atenção',
     ds:'Rotina, escola e hábitos tendem a mudar de forma concreta.',
     dt:'Saúde e rotina tendem a exigir acompanhamento na fase.'},
- 7:{s:'A convivência próxima muda de configuração',t:'Separações ou atritos no convívio próximo',
+ 7:{v:['As pessoas em volta tendem a mudar','O convívio próximo tende a passar por separação ou atrito'], s:'A convivência próxima muda de configuração',t:'Separações ou atritos no convívio próximo',
     ds:'As pessoas em volta — casa, escola, vizinhança — tendem a mudar.',
     dt:'O convívio próximo tende a passar por separação ou atrito.'},
- 8:{s:'Perdas ou heranças tocam a família',t:'Crise de recursos no ambiente familiar',
+ 8:{v:['O dinheiro dividido na família tende a mudar de figura','Dívidas ou partilhas tendem a tocar a família'], s:'Perdas ou heranças tocam a família',t:'Crise de recursos no ambiente familiar',
     ds:'Recursos compartilhados da família tendem a mudar de figura.',
     dt:'Perdas, dívidas ou partilhas tendem a tocar o ambiente da criança.'},
- 9:{s:'Mudança de cidade, de fé ou de escola de referência',t:'Deslocamento ou choque de referências',
+ 9:{v:['A família tende a mudar de lugar ou de referência','Uma mudança de lugar ou de fé tende a mexer com a base'], s:'Mudança de cidade, de fé ou de escola de referência',t:'Deslocamento ou choque de referências',
     ds:'A família tende a mudar de lugar ou de horizonte de referência.',
     dt:'Mudanças de lugar ou de convicções tendem a mexer com a base.'},
- 10:{s:'A situação dos responsáveis perante o mundo muda',t:'Instabilidade na condição dos responsáveis',
+ 10:{v:['A posição de quem cria você tende a mudar','A posição de quem cria você tende a ser testada'], s:'A situação dos responsáveis perante o mundo muda',t:'Instabilidade na condição dos responsáveis',
     ds:'A posição pública ou profissional de quem cria tende a mudar.',
     dt:'A condição de quem cria tende a passar por prova.'},
- 11:{s:'Novo círculo de amigos ou de comunidade',t:'Reconfiguração do círculo de convivência',
-    ds:'Amigos, turma ou comunidade nova entrando em cena.',
+ 11:{v:['Amigos e turma nova tendem a entrar em cena','A turma tende a ser refeita'], s:'Novo círculo de amigos ou de comunidade',t:'Reconfiguração do círculo de convivência',
+    ds:'Amigos, turma ou comunidade nova tendem a entrar em cena.',
     dt:'O círculo de convivência tende a ser refeito.'},
- 12:{s:'Fase mais recolhida ou protegida',t:'Fase de recolhimento imposto',
+ 12:{v:['A fase tende a ser mais recolhida','A fase tende a pedir resguardo'], s:'Fase mais recolhida ou protegida',t:'Fase de recolhimento imposto',
     ds:'Período mais interno, protegido ou afastado de cena.',
     dt:'A fase tende a pedir resguardo e cuidado discreto.'}};
+/* aos 14 anos a 5ª não é filho nem romance: é jogo, criação e primeiros afetos */
 const PV_EVT_JUV={
- 2:{s:'Primeiro dinheiro próprio',t:'Aperto no primeiro dinheiro próprio',
+ 5:{v:['Criação, jogo e primeiros afetos tendem a ganhar corpo','Criação, jogo e primeiros afetos tendem a ser testados'],
+    s:'Criação, jogo e primeiros afetos ganham corpo',t:'Criação, jogo e primeiros afetos postos à prova',
+    ds:'Uma criação, um jogo ou um afeto tende a tomar o centro da fase.',
+    dt:'Uma criação, um jogo ou um afeto tende a ser contido ou testado.'},
+ 2:{v:['O primeiro dinheiro próprio tende a aparecer','O primeiro dinheiro próprio tende a vir com limite'], s:'Primeiro dinheiro próprio',t:'Aperto no primeiro dinheiro próprio',
     ds:'Primeira renda ou primeiro controle do próprio dinheiro.',
     dt:'O primeiro dinheiro próprio tende a vir com limite e cobrança.'},
- 7:{s:'Primeiros vínculos importantes',t:'Primeiros vínculos postos à prova',
+ 7:{v:['Os primeiros vínculos de peso tendem a aparecer','Os primeiros vínculos de peso tendem a ser testados'], s:'Primeiros vínculos importantes',t:'Primeiros vínculos postos à prova',
     ds:'Primeiras relações com peso próprio — afetivas ou de parceria.',
     dt:'Os primeiros vínculos tendem a passar por teste.'},
- 10:{s:'A primeira direção de estudo e trabalho se define',t:'Conflito sobre o rumo de estudo e trabalho',
+ 10:{v:['O rumo de estudo e trabalho tende a se definir','O rumo de estudo e trabalho tende a ser disputado'], s:'A primeira direção de estudo e trabalho se define',t:'Conflito sobre o rumo de estudo e trabalho',
     ds:'Escolha de área, curso ou primeiro trabalho com direção própria.',
     dt:'O rumo de estudo e trabalho tende a ser disputado ou revisto.'}};
 function pvAssinatura(C,campo,cls){
@@ -1292,9 +1302,18 @@ function pvAtribuiFases(evs){
   });
 }
 /* ---------- validação do usuário: ✓ aconteceu · ~ parcial · × não ---------- */
-let PV_VAL=(function(){try{return JSON.parse(localStorage.getItem('agx_pvval')||'{}');}catch(e){return {};}})();
-function pvValSave(){try{localStorage.setItem('agx_pvval',JSON.stringify(PV_VAL));}catch(e){}}
+let PV_VAL=guardaLer('agx_pvval',{},v=>typeof v==='object');
+function pvValSave(){return guardaGravar('agx_pvval',JSON.stringify(PV_VAL));}
 function pvValKey(ev){return (ev.promId||'x')+'|'+ev.campo+'|'+Math.round(ev.pico*10);}
+/* Com os segundos de volta, o pico de alguns acontecimentos anda um décimo de
+   ano e a chave muda. A marca antiga é achada ao lado e continua valendo; se o
+   ASSUNTO mudou, a pergunta é feita de novo. A chave velha não é apagada. */
+function pvValVer(ev){
+  const k=pvValKey(ev); if(PV_VAL[k]!==undefined)return PV_VAL[k];
+  const p=Math.round(ev.pico*10), b=(ev.promId||'x')+'|'+ev.campo+'|';
+  for(const d of [-1,1])if(PV_VAL[b+(p+d)]!==undefined)return PV_VAL[b+(p+d)];
+  return undefined;
+}
 let PV_EVT_CACHE=null;
 function pvItens(){
   const agora=CURSOR, idade=ageAt(agora);
@@ -1370,7 +1389,7 @@ function pvEventos(){
     const desc = (tier==='desdobramento'?'Tendência provável: ':'')+(tenso?Voc.dt:Voc.ds);
     const A=Voc;
     const nEvid=C.grupo.length+C.principal.conf.length;
-    return {id:'pvev-'+ix, C, tier, campo, cls, titulo, desc, temDir, temProg, faixa, nEvid,
+    return {id:'pvev-'+ix, C, tier, campo, cls, titulo, desc, simples:Voc.v?Voc.v[tenso?1:0]:null, temDir, temProg, faixa, nEvid,
       votacao:V, campoAlt:V.alternativa, ambiguo:V.ambiguo,
       ingresso:ehIngresso, permanencia,
       promId:C.principal.promessa?C.principal.promessa.pr.id:null,
@@ -1589,16 +1608,28 @@ function pvMinuscula(t){
   if(!t)return '';
   return t.charAt(0).toLowerCase()+t.slice(1);
 }
+/* No nível simples o título é a frase inteira: assunto, "tende a", e o prazo na
+   linha de baixo ("Filhos e criação tendem a pedir esforço / De dezembro de
+   2019 a fevereiro de 2020"). "Muda de residência" anunciava como certo o que o
+   mapa só inclina; o acontecimento por extenso continua no nível Técnico. */
+const PV_ASSUNTO=['','O seu rumo','O dinheiro','Estudos, papéis ou irmãos','A casa e a família','Filhos e criação',
+  'O trabalho e a rotina','O casamento ou uma sociedade','Dívidas e heranças','Viagens longas e estudos superiores','A carreira',
+  'Amigos e apoios','O recolhimento e os bastidores'];
+const pvAssunto=ev=>ev.simples||PV_ASSUNTO[ev.campo]||cap1(casaTag(ev.campo));
+function pvPrazo(ev){
+  if(ev.ingresso)return 'a partir de '+pvMesAno(ev.dPico)+', aos poucos';
+  const a=ev.dIni,b=ev.dFim, y=d=>d.getUTCFullYear(), m=d=>MESL[d.getUTCMonth()];
+  if(y(a)===y(b)&&a.getUTCMonth()===b.getUTCMonth())return 'em '+m(a)+' de '+y(a);
+  return 'de '+m(a)+(y(a)===y(b)?'':' de '+y(a))+' a '+m(b)+' de '+y(b);
+}
+function pvTende(ev){
+  const d=ev.desc.replace(/^Tendência provável: /,'').replace(/ — /g,': ');
+  return /tende/.test(d)?d:'Tende a trazer '+pvMinuscula(d);
+}
 function pvLinhaAcontecimento(ev){
-  /* um ingresso não tem "de X a Y": tem um começo. Escrever a
-     permanência como se fosse a duração do acontecimento produzia
-     "muda o regime de trabalho, de junho de 2027 a julho de 2050". */
-  if(ev.ingresso)
-    return 'A partir de '+pvMesAno(ev.dPico)+', '
-      +pvMinuscula(ev.titulo)+' — é uma mudança de fundo, que se instala '
-      +'aos poucos, e não um acontecimento com data.';
-  const quando=ev.faixa?(pvMesAno(ev.dIni)+' a '+pvMesAno(ev.dFim)):pvJanelaTxt(ev);
-  return cap1(ev.titulo)+' — '+quando+'.';
+  /* um ingresso não tem "de X a Y": tem um começo, e a permanência não é a
+     duração do acontecimento ("de junho de 2027 a julho de 2050") */
+  return pvTende(ev)+(ev.ingresso?' É mudança de fundo, sem dia marcado.':'');
 }
 /* ============================================================
    O PORQUÊ, EM QUATRO MOLDES POR SITUAÇÃO
@@ -1627,23 +1658,21 @@ const pvEscolhe=(lista,semente)=>lista[pvHash(semente)%lista.length];
    outros cinco, não. */
 const PV_POR={'Lua':'pela Lua','Sol':'pelo Sol'};
 const pvPor=pl=>PV_POR[pl]||('por '+pl);
+const pvArt=pl=>pl==='Lua'?'a Lua':pl==='Sol'?'o Sol':pl;
 const PV_CICLO_NOME={
-  'profecção':pl=>'o ano corre '+pvPor(pl)+', que também toca isto',
-  'firdária':pl=>'o período longo regido '+pvPor(pl)+' aponta o mesmo assunto',
+  'profecção':pl=>'o ano corre '+pvPor(pl)+', que também toca este assunto',
+  'firdária':pl=>'o período longo regido '+pvPor(pl)+' aponta para o mesmo assunto',
+  'fase':pl=>'a fase regida '+pvPor(pl)+' aponta para o mesmo assunto',
   'revolução':pl=>'o mapa do aniversário deste ano é regido '+pvPor(pl),
-  'trânsito':pl=>(PV_POR[pl]?('a '+pl.toLowerCase()):pl)+' passa agora pelo mesmo ponto'
+  'trânsito':pl=>(PV_POR[pl]?('a '+pl.toLowerCase()).replace('a sol','o Sol').replace('a lua','a Lua'):pl)+' passa agora pelo mesmo ponto'
 };
+/* O planeta vem do cálculo (c.pl). Antes era procurado dentro do texto da
+   confirmação, e a busca achava "Sol" em "Revolução Solar": a frase dizia
+   que o ano era regido pelo Sol fosse qual fosse o regente. */
 function pvClausulaCiclo(ev){
-  const conf=(ev.C.principal.conf||[]).filter(c=>c.via==='planeta');
-  if(!conf.length)return '';
-  const c=conf[0];
-  /* o nome do planeta vem no texto da confirmação; extrai-se em vez de
-     recalcular, para não divergir do que o modo técnico mostra */
-  const m=(c.txt||'').match(/(Sol|Lua|Mercúrio|Vênus|Marte|Júpiter|Saturno)/);
-  const pl=m?m[1]:null;
-  const f=PV_CICLO_NOME[c.k];
-  if(!f||!pl)return '';
-  return f(pl);
+  const c=(ev.C.principal.conf||[]).find(c=>c.via==='planeta'&&c.pl); if(!c)return '';
+  const fase=String(c.pl).startsWith('sub:'), k=fase?c.pl.slice(4):c.pl, f=PV_CICLO_NOME[fase?'fase':c.k];
+  return f&&PT_NAME[k]?f(PT_NAME[k]):'';
 }
 
 function pvLinhaPorque(ev){
@@ -1672,16 +1701,15 @@ function pvLinhaPorque(ev){
     /* "responde POR x e POR y" repete a preposição; "administra x e y"
        não a leva. Duas junções, para o molde não produzir
        "administra estudos e POR bastidores". */
-    const casasPor=rege.map(h=>casaTag(h)).join(' e por ');
     const casasE=rege.map(h=>casaTag(h)).join(' e ');
     frase=pvEscolhe([
-      nomeAlvo+' é quem responde por '+casasPor+' no seu mapa, e é ele que está a ser tocado',
-      assunto?(cap1(assunto)+', porque o planeta que responde por isso — '+nomeAlvo
-               +' — é o ponto atingido agora'):(nomeAlvo+' é o ponto atingido agora'),
-      cap1(quando)+' é quando '+nomeAlvo+', que administra '+casasE+', recebe o contato',
-      pessoa?(cap1(pessoa)+' entra nisto porque '+nomeAlvo+' — que responde por '
-              +casasPor+' — é o ponto tocado')
-            :('O contato cai sobre '+nomeAlvo+', que administra '+casasE)
+      cap1(pvArt(nomeAlvo))+' rege '+casasE+' no seu mapa, e recebe o contato agora',
+      (assunto&&rege.includes(ev.campo))
+        ? (cap1(assunto)+': quem rege esse assunto no seu mapa é '+pvArt(nomeAlvo)+', e é ali que o contato cai')
+        : ('O contato cai sobre '+pvArt(nomeAlvo)+', que rege '+casasE),
+      cap1(quando)+' é quando '+pvArt(nomeAlvo)+', que rege '+casasE+', recebe o contato',
+      pessoa?(cap1(pessoa)+' entra nisso porque o contato cai sobre '+pvArt(nomeAlvo)+', que rege '+casasE)
+            :('O contato cai sobre '+pvArt(nomeAlvo)+', que rege '+casasE)
     ],semente);
   }else if(assunto){
     frase=pvEscolhe([
@@ -1715,17 +1743,15 @@ function pvLinhaQuemEAlternativa(ev){
     const p=Q.tocado;
     bits.push(p.empatado&&p.segunda
       ? ('pode envolver '+pvPessoaFrase(p.principal.figura)
-         +' — ou '+pvPessoaFrase(p.segunda.figura))
+         +', ou '+pvPessoaFrase(p.segunda.figura))
       : ('tende a envolver '+pvPessoaFrase(p.principal.figura)));
   }else if(Q&&Q.casa){
-    bits.push('a figura em causa é '+pvPessoaFrase(Q.casa.figura));
+    bits.push('pode envolver '+pvPessoaFrase(Q.casa.figura));
   }
   if(ev.ambiguo&&ev.campoAlt){
     bits.push('mais provável: '+casaTag(ev.campo)
       +'; também possível: '+casaTag(ev.campoAlt));
   }
-  if(ev.fase&&PV_FASE_SIMPLES[ev.fase])
-    bits.push(PV_FASE_SIMPLES[ev.fase]);
   /* cada pedaço é uma frase: entra com maiúscula e acaba com ponto */
   return bits.length?bits.map(x=>cap1(x)+'.').join(' '):'';
 }
@@ -1749,11 +1775,12 @@ function pvSimples(ev){
     quem:pvLinhaQuemEAlternativa(ev)
   };
 }
-function pvSimplesHTML(ev){
+/* à vista fica o título, que já é a frase; o exemplo, o motivo e quem pode estar
+   envolvido abrem no toque. A 6ª fala do corpo, e isso é estudo privado */
+function pvMotivoHTML(ev){
   const S=pvSimples(ev);
-  return '<p class="pvs-l1">'+S.acontecimento+'</p>'
-    +(S.porque?('<p class="pvs-l2">'+S.porque+'</p>'):'')
-    +(S.quem?('<p class="pvs-l3">'+S.quem+'</p>'):'');
+  return (ev.campo===6?'':'<p class="pvb-d">'+pvTende(ev)+'</p>')+(S.porque?'<p class="pvb-d">'+S.porque+'</p>':'')+(S.quem?'<p class="pvb-d">'+S.quem+'</p>':'')
+    +(ev.fase&&PV_FASE_SIMPLES[ev.fase]?'<p class="pvb-d">'+cap1(PV_FASE_SIMPLES[ev.fase])+'.</p>':'');
 }
 
 /* a votação de campo, aberta, no nível técnico: de onde veio cada
@@ -1791,8 +1818,8 @@ function pvVotacaoHTML(ev){
         +'e as duas são nomeadas, nesta ordem.'
         +(V.vencedoraPorRegencia?' A casa vencedora veio de regência.':'');
     })()
-    +' '+V.factos+' factos distintos, de '+V.linhasBrutas+' testemunhos — '
-    +'o mesmo facto conta uma vez.</p>'
+    +' '+V.factos+' fatos distintos, de '+V.linhasBrutas+' testemunhos: '
+    +'o mesmo fato conta uma vez.</p>'
     +'<ul class="pvv-u">'+linhas+'</ul>'
     +pvPessoaTecnicaHTML(ev)+'</div>';
 }
@@ -1821,17 +1848,17 @@ function pvEventoHTML(ev,agora,passado){
      o que se está a ler é uma mudança de fundo */
   const tierLb=ev.ingresso?'tendência de fundo'
     :{principal:'evento principal',desdobramento:'desdobramento provável',sinal:'sinal'}[ev.tier];
-  const vk=pvValKey(ev), val=PV_VAL[vk];
+  const vk=pvValKey(ev), val=pvValVer(ev);
   const valBadge = passado&&val!==undefined
     ? '<i class="pv-vm v'+(val===1?'1':val===0?'0':'5')+'">'+(val===1?'✓':val===0?'×':'~')+'</i>' : '';
   let h='<article class="pvb '+ev.tier+' '+st+(passado?' past':' fut')+'" id="'+ev.id+'">'
-    +'<span class="pvb-m">'+pvMesCurto(ev.dPico)+'</span>'
+    +(tec?'<span class="pvb-m">'+pvMesCurto(ev.dPico)+'</span>':'')
     +'<span class="pvb-dot'+(ev.faixa?' fx':'')+'"></span>'
     +'<div class="pvb-c">'
-    +'<div class="pvb-t"><b>'+ev.titulo+'</b>'+valBadge
+    +'<div class="pvb-t"><b>'+(tec?ev.titulo:pvAssunto(ev))+'</b>'+valBadge
       +(tec?('<em>'+tierLb+'</em>'):'')
       +(tec&&ev.fase?('<u class="pvb-f">'+ev.fase+'</u>'):'')+'</div>'
-    +'<div class="pvb-w">'+(ev.ingresso
+    +'<div class="pvb-w">'+(!tec?cap1(pvPrazo(ev)):ev.ingresso
         ? ('a partir de '+pvMesAno(ev.dPico))
         : ev.faixa ? (pvMesAno(ev.dIni)+' → '+pvMesAno(ev.dFim))
         : pvJanelaTxt(ev))+'</div>'
@@ -1839,14 +1866,14 @@ function pvEventoHTML(ev,agora,passado){
         ? ('<div class="pvb-perm">fica na '+ordinal(ev.permanencia.casa)
            +' até '+pvMesAno(ev.permanencia.fim)+'</div>'):'')
     +(tec?('<div class="pvb-sub">'+pvSubtec(ev)+'</div>'):'')
-    +(tec?'':'<div class="pvb-simp">'+pvSimplesHTML(ev)+'</div>')
+    +(tec||!ev.ingresso?'':'<div class="pvb-simp"><p class="pvs-l1">É mudança de fundo, sem dia marcado.</p></div>')
     +'<button class="pv-exp" data-pvev="'+ev.id+'">'
       +(tec?(ev.nEvid+' evidência'+(ev.nEvid>1?'s':'')+' astrológica'+(ev.nEvid>1?'s':''))
-           :'por que este período')
+           :'Ver o motivo')
       +(aberto?' ↑':' ↓')+'</button>';
   if(aberto){
     h+='<div class="pvb-x">'
-      +'<p class="pvb-d">'+ev.desc+'</p>'
+      +(tec?'<p class="pvb-d">'+ev.desc+'</p>':pvMotivoHTML(ev))
       +(tec&&ev.fase?('<p class="pvb-d fase"><b>Fase da promessa — '+ev.fase+'.</b> '
         +(PV_FASE_TXT[ev.fase]||'')+'</p>'):'')
       +pvBarraJanela(ev)
@@ -1879,48 +1906,69 @@ function pvTrajetoriaHTML(prId){
       +'<i></i><b>'+e.dPico.getUTCFullYear()+'</b><em>'+(e.fase||'')+'</em></span>').join('');
   const lista=evs.map(e=>'<div class="pv-tj"><b>'+e.dPico.getUTCFullYear()+'</b>'
       +'<em>'+(e.fase||'—')+'</em><span>'+e.titulo+'</span>'
-      +(PV_VAL[pvValKey(e)]!==undefined
-        ?('<u class="pv-vm v'+(PV_VAL[pvValKey(e)]===1?'1':PV_VAL[pvValKey(e)]===0?'0':'5')+'">'
-          +(PV_VAL[pvValKey(e)]===1?'✓':PV_VAL[pvValKey(e)]===0?'×':'~')+'</u>'):'')
+      +(pvValVer(e)!==undefined
+        ?('<u class="pv-vm v'+(pvValVer(e)===1?'1':pvValVer(e)===0?'0':'5')+'">'
+          +(pvValVer(e)===1?'✓':pvValVer(e)===0?'×':'~')+'</u>'):'')
       +'</div>').join('');
   return '<div class="pv-ps"><span>trajetória da promessa</span>'
     +'<div class="pv-tl">'+linha+'</div>'+lista+'</div>';
 }
+/* Uma data FUTURA só vai para o nível simples com três testemunhos: duas
+   técnicas de natureza diferente no mesmo período; um dos regentes do ano no
+   contato; e a casa do assunto votada no juízo daquele ano. O que tem menos
+   fica no Técnico. O passado aparece inteiro: é por ele que se testa o modelo. */
+const PV_FIRME={};
+function pvFirme(ev){
+  const ck=pvFingerprint()+'§'+ev.id+'§'+ev.pico.toFixed(3); if(PV_FIRME[ck]!==undefined)return PV_FIRME[ck];
+  const P=ev.C.principal, g=ev.C.grupo&&ev.C.grupo.length?ev.C.grupo:[P], tipos=new Set(g.map(x=>x.tipo)).size;
+  if(tipos<2||typeof juizoDoAno!=='function')return (PV_FIRME[ck]=false);
+  const K=x=>{ if(x==null)return null; const s=typeof x==='string'?x:(x.k||x.key||x.id||x.nm||''); return JZ_PL.find(p=>p===s||PT_NAME[p]===s)||null; };
+  const J=juizoDoAno(new Date(BIRTH+ev.pico*365.2425*DAY)); if(!J)return (PV_FIRME[ck]=false);
+  const pl=new Set(g.flatMap(x=>[x.mover,x.alvo,x.sig,x.prom].map(K)).filter(Boolean)), ano=[J.A,J.F,J.S.sk,J.R&&J.R.ascRuler].filter(Boolean);
+  return (PV_FIRME[ck]=ano.some(k=>pl.has(k))&&!!J.votos[ev.campo]&&J.votos[ev.campo].n>=1);
+}
 function renderPreditivas(){
   const el=$('pv-body'); if(!el)return;
   if(typeof NATAL==='undefined'||!NATAL){el.innerHTML='';return;}
+  /* a vida inteira custa alguns segundos: só se calcula quando a dobra está aberta */
+  const w=$('pv-wrap'); if(w&&!w.open){el.innerHTML='';return;}
   let ev; try{ev=pvEventos();}catch(e){console.error('preditivas',e);
     el.innerHTML='<p class="note">não foi possível calcular as técnicas preditivas.</p>';return;}
   const agora=CURSOR, idade=ageAt(agora);
   // recorte: no passado distante (>4 anos) só os eventos principais;
   // na vizinhança do presente, principais + desdobramentos
-  const vis=ev.filter(x=>x.tier!=='sinal')
+  const tec=(typeof modoTecnico==='function')?modoTecnico():true, corte=ageAt(new Date());
+  const todas=ev.filter(x=>x.tier!=='sinal')
     .filter(x=>x.pico>=idade-4?true:x.tier==='principal');
+  const vis=tec?todas:todas.filter(x=>x.pico<corte||pvFirme(x)), fora=todas.length-vis.length;
   const sinais=ev.filter(x=>x.tier==='sinal'&&Math.abs(x.pico-idade)<=3.5);
   const F=pvFrame();
   const met=PV_MET[PV_METODO].curto+' · '+PV_KEYS[PV_KEY].lab
     +' · '+({ambas:'diretas e conversas',direta:'só diretas',conversa:'só conversas'}[PV_SENT])
     +' · progressões 1 dia = 1 ano · ±'+PV_MARG+' meses · lat '+(Math.round(F.phi*100)/100)+'°';
-  const tec=(typeof modoTecnico==='function')?modoTecnico():true;
   let h=(F.inferida?'<p class="pv-warn">Latitude do nascimento ausente: inferida do Asc/MC, com menor confiabilidade. Informe o local na aba Dados.</p>':'')
-    +'<div class="pv-niv">'+((typeof nivelToggleHTML==='function')?nivelToggleHTML():'')+'</div>'
     +(tec?('<p class="pv-met">'+met+'</p>'):'')
     +'<p class="pv-int">'+(tec
       ? 'Reconstrução do nascimento ao horizonte, apenas pelas técnicas — nada vem de eventos cadastrados. Nos acontecimentos passados dá para marcar se aconteceram, para testar o modelo.'
-      : 'Reconstrução do nascimento até adiante, a partir do mapa. Cada período traz o acontecimento provável, a janela e o motivo. Ligue o modo técnico para ver os cálculos por trás.')
+      : 'Daqui para a frente, só entra a data em que duas técnicas concordam, um regente do ano está no contato e o juízo daquele ano fala do mesmo assunto.'
+        +(fora?' Outras '+fora+', com menos apoio, ficam no Técnico.':''))
     +'</p>';
   const prox=vis.filter(x=>x.pico>=idade-0.08&&x.pico<=idade+1.55);
-  h+='<div class="pv-sin"><div class="pv-sin-k">próximos 18 meses</div>'
+  /* no nível simples a lista de baixo já é curta: um atalho repetiria as mesmas linhas */
+  if(!tec){ const px=vis.filter(x=>x.pico>=corte).sort((a,b)=>a.pico-b.pico)[0];
+    h+='<p class="pv-prox">'+(prox.length?'Nos próximos 18 meses, '+(prox.length===1?'uma data tem':prox.length+' datas têm')+' esse apoio.'
+      :'Nos próximos 18 meses, nenhuma data tem esse apoio.'+(px?' A próxima: '+pvMinuscula(pvAssunto(px))+', '+pvPrazo(px)+'.':''))+'</p>'; }
+  else h+='<div class="pv-sin"><div class="pv-sin-k">Próximos 18 meses</div>'
     +(prox.length?prox.map(x=>'<a class="pv-sin-i" href="#" data-pvgo="'+x.id+'">'
-        +'<b>'+pvMesCurto(x.dPico)+' '+x.dPico.getUTCFullYear()+'</b><span>'+x.titulo+'</span>'
+        +'<b>'+(tec?pvMesCurto(x.dPico)+' '+x.dPico.getUTCFullYear():cap1(pvPrazo(x)))+'</b><span>'+(tec?x.titulo:pvAssunto(x))+'</span>'
         +'<u class="'+x.tier+'"></u></a>').join('')
       :'<p class="pv-fraco">nenhum evento com convergência suficiente nos próximos 18 meses.</p>')
     +'</div>';
   if(vis.length)h+=pvCordaHTML(vis,idade,agora);
-  if(sinais.length){
+  if(sinais.length&&tec){
     h+='<details class="pvb-sn"'+(PV_SINAIS?' open':'')+' id="pv-sinais"><summary>'+sinais.length
       +' sina'+(sinais.length>1?'is':'l')+' secundário'+(sinais.length>1?'s':'')
-      +' — ativações sem convergência para previsão literal</summary>'
+      +''+(tec?' — ativações sem convergência para previsão literal':', de uma técnica só')+'</summary>'
       +sinais.map(x=>'<div class="pvb-si"><b>'+pvMesCurto(x.dPico)+' '+x.dPico.getUTCFullYear()+'</b>'
         +'<span>'+(tec?pvTitulo(x.C.principal):cap1(casaTag(x.campo)))+'</span>'
         +'<em>'+(tec?cap1(casaTag(x.campo)):'sinal fraco')+'</em></div>').join('')
@@ -1931,6 +1979,9 @@ function renderPreditivas(){
 let PV_SINAIS=false;
 function bindPreditivas(){
   const w=$('p-tempo'); if(!w)return;
+  const dob=$('pv-wrap');
+  if(dob)dob.addEventListener('toggle',()=>{ if(!dob.open||$('pv-body').innerHTML)return;
+    $('pv-body').innerHTML='<p class="hj-nota" role="status">Calculando a vida inteira…</p>'; setTimeout(renderPreditivas,30); });
   w.addEventListener('click',e=>{
     const g=e.target.closest&&e.target.closest('[data-pvgo]');
     if(g){e.preventDefault();
@@ -1958,7 +2009,10 @@ function bindPreditivas(){
     if(sn){PV_SINAIS=!PV_SINAIS;}
     const vb=e.target.closest&&e.target.closest('[data-pvval]');
     if(vb){const [k,v]=vb.dataset.pvval.split(':');
-      if(PV_VAL[k]===+v)delete PV_VAL[k]; else PV_VAL[k]=+v;
+      /* a marca antiga, um décimo de ano ao lado, passa para a chave de agora */
+      const [a,b,c]=k.split('|'), viz=[-1,1].map(d=>a+'|'+b+'|'+(+c+d)), tinha=PV_VAL[k]!==undefined?PV_VAL[k]:viz.map(q=>PV_VAL[q]).find(x=>x!==undefined);
+      viz.forEach(q=>delete PV_VAL[q]);
+      if(tinha===+v)delete PV_VAL[k]; else PV_VAL[k]=+v;
       pvValSave(); renderPreditivas(); return;}
     const p=e.target.closest&&e.target.closest('[data-pvprom]');
     if(p){

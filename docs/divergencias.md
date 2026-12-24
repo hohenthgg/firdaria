@@ -220,3 +220,116 @@ razão 0,67 e deixaria de disparar. Seria trocar um alvo numérico por uma
 regressão de leitura. Ficou 0,60, que preserva o caso e põe a taxa em
 40% — no topo da banda, e não no meio dela. Dito aqui para que a escolha
 não pareça arbitrária.
+
+---
+
+## 10 · Nodos na firdária de mapa noturno
+
+**Os livros discordam.** Schoener põe os nodos no fim da série, depois
+dos sete planetas. Bonatti os põe entre Marte e o Sol, e Döşer
+(*Astrological Prediction*, cap. 3) registra as duas ordens e segue a de
+Bonatti. Em mapa diurno as duas dão no mesmo.
+
+**O que o app faz:** nodos no fim, como sempre fez. A outra ordem é uma
+opção em Ajustes. Os regentes diferem em 20 dos 75 anos, todos depois
+dos 39. Nesses anos, a conta do juízo diz quem conduziria pela outra
+escola.
+
+Uma consequência que o app não tratava: a série dura 75 anos e
+**recomeça**. Quem passa dos 75 volta ao primeiro regente. E os nodos
+não se dividem em subfirdárias: a tela antes inventava sete.
+
+---
+
+## 11 · Triplicidades de Ptolomeu
+
+**O padrão continua o de Doroteu**, com três regentes por elemento.
+Ptolomeu dá dois, um de dia e um de noite, e entrega a água a Marte nos
+dois casos (Obert, *The Classical Seven Planets*, p. 49). Virou opção em
+Ajustes. A tábua de termos não muda com ela: é sempre a ptolomaica.
+
+---
+
+## 12 · Que data futura vai para o nível simples
+
+**Acrescentado, e não pedido.** Antes, toda data calculada aparecia. Duas
+técnicas no mesmo mês não bastam para afirmar um assunto a uma pessoa
+leiga.
+
+Uma data futura só aparece no nível simples com três testemunhos:
+
+1. duas técnicas de natureza diferente no mesmo período;
+2. um dos regentes do ano no contato;
+3. a casa do assunto votada no juízo daquele ano (seção 13).
+
+Nos mapas testados passam de 17% a 23% das datas. O resto fica no nível
+técnico. **O passado aparece inteiro:** é por ele que se testa o modelo.
+
+**O limite da regra:** ela preserva o único fato confirmado do mapa de
+teste. Um fato só não valida uma regra. Quem marcar acertos e erros no
+passado dá a medida que falta.
+
+---
+
+## 13 · O juízo do ano
+
+O app calculava os quatro ciclos e os deixava lado a lado. Agora eles
+são comparados por regra, em `js/juizo.js`, e a mesma frase aparece em
+Hoje, Tempo e Revoluções.
+
+Cada um destes dá um voto a uma casa natal:
+
+- a casa do ano;
+- cada planeta natal que está no signo do ano;
+- a posição do regente do ano, no natal e na revolução;
+- o Ascendente da revolução, e o regente dele.
+
+Os regentes da firdária e da subfirdária **só confirmam** casa que já
+recebeu voto. A menos de 5° da cúspide seguinte, o voto se divide entre
+as duas casas. Casa com um voto só não é dita. Empate, ou diferença de
+até meio voto, nomeia o segundo assunto.
+
+**Fontes:** Döşer, caps. 3, 4 e 11, para a ordem de comparação; Obert,
+para as condições dos planetas. **Os pesos são escolha minha:** nenhum
+dos dois livros dá números.
+
+**Fora do juízo:** morte, doença e acontecimento dado como certo.
+
+---
+
+## 14 · Sinastria: contatos entre os dois mapas
+
+**Acrescentado por mim, e não pedido.** A aba comparava temperamentos e
+temas, sem dizer que planeta de um toca que ponto do outro. Entraram os
+contatos exatos, com orbe de 3°, ordenados por peso: luminares e
+Ascendente 1; Vênus 0,9; Marte 0,85; Saturno 0,8; Mercúrio e Júpiter
+0,75; Meio do Céu 0,6. **Os pesos são meus**, e só decidem a ordem da
+lista.
+
+---
+
+## 15 · Saúde
+
+A leitura de saúde ficou fechada, com o nome "Estudo privado", só no
+nível técnico, e nunca sai no PDF. O método da casa manda deixar saúde
+fora de leitura para cliente.
+
+---
+
+## 16 · Precisão: o que mudou e o que não mudou
+
+**Não mudaram:** o parser, as casas (Placidus), a regra dos 5 graus e a
+tábua de termos.
+
+**Mudaram:**
+
+- as posições geradas pelo próprio app recuperam os segundos que o texto
+  arredonda. Nas 26 revoluções solares do mapa de teste, o Ascendente
+  fica a menos de 0,12° do Swiss Ephemeris, e nenhum muda de signo;
+- um planeta a 29°59'40" não aparece mais como 30°00';
+- a data de nascimento é a do lugar, e não a de Greenwich;
+- link sem fuso usa o da cidade mais próxima, e a tela avisa.
+
+**O que continua impreciso:** o retorno de Saturno. Ele anda tão devagar
+que o instante exato tem folga, e o Ascendente desse mapa pode estar até
+4° fora do lugar. A tela diz isso.

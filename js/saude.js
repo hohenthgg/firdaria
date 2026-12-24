@@ -150,8 +150,12 @@ function saudePropHTML(){
     +'<p class="pf-aviso">Suscetibilidade tradicional, não diagnóstico. Não substitui avaliação médica.</p>'
     +'</div>';
 }
+let SD_ABERTO=false;
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-sd]')){SD_ABERTO=!SD_ABERTO;renderSaude();}});
 function renderSaude(){
   const el=$('saude-body'); if(!el)return;
+  if(!modoTecnico()||typeof NATAL==='undefined'||!NATAL){SD_ABERTO=false;el.innerHTML='';return;}
+  if(!SD_ABERTO){el.innerHTML='<div class="sd-p"><h3>Saúde</h3><p>Suscetibilidades pela leitura antiga: temperamento, casa 6 e maléficos. É estudo de quem lê: não aparece fora do Técnico e não vai para o PDF.</p><button class="bt-l" data-sd>Abrir o estudo</button></div>';return;}
   const S=saudeEngine(); if(!S){el.innerHTML='';return;}
   const bar=(rot,v,inv)=>{
     const lb=S.nv(v), tom=inv?(v>=64?'mal':v>=38?'':'ok'):(v>=64?'ok':v>=38?'':'mal');
@@ -166,7 +170,7 @@ function renderSaude(){
     +'<ul class="ne-l">'+S.ev.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
     +'<p class="pf-aviso">Suscetibilidade tradicional, não diagnóstico. Não substitui avaliação médica.</p>'
     +'</details></div>'
-    +saudePropHTML()+saudeConstHTML();
+    +saudePropHTML()+saudeConstHTML()+'<button class="bt-l" data-sd>Fechar o estudo</button>';
 }
 /* constituição e suscetibilidades — migrada da aba dos eixos */
 function saudeConstHTML(){

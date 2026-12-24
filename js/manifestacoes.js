@@ -30,11 +30,11 @@
       fica DISPONÍVEL, não um dia em que algo tem de acontecer.
    ============================================================ */
 
-const MANIF_AVISO='Formas possíveis ordenadas por plausibilidade relativa entre '
-  +'si — não são probabilidades estatísticas nem previsão de acontecimentos. '
+const MANIF_AVISO='Formas possíveis, ordenadas por plausibilidade relativa entre '
+  +'si: não são probabilidades estatísticas nem previsão de acontecimentos. '
   +'A hipótese “nada perceptível” entra na mesma lista, e costuma ser a maior.';
 
-const MANIF_NADA_TXT='Nada perceptível — o dia apenas “pesa” mais, sem facto exterior';
+const MANIF_NADA_TXT='Nada perceptível: o dia só “pesa” mais, sem fato exterior';
 
 /* ------------------------------------------------------------
    1 · SIMBOLISMO NATURAL DOS PLANETAS
@@ -46,43 +46,43 @@ const MANIF_NATURAL={
   sun:{
     humor:{f:'Ânimo firme: vontade de aparecer, de decidir, de ser reconhecido',
            p:'Orgulho ferido, teimosia, esforço para ser visto sem o ser'},
-    pessoa:'Aparece pessoa-Sol: chefe, pai, autoridade, alguém que decide',
+    pessoa:'Aparece uma pessoa do Sol: chefe, pai, autoridade, alguém que decide',
     corpo:'Corpo: vitalidade, calor, coração e olhos, cansaço por exposição'
   },
   moon:{
     humor:{f:'Humor receptivo: leitura fina do ambiente, vontade de acolher',
            p:'Oscilação de humor, sensibilidade a ruído, cansaço sem causa clara'},
-    pessoa:'Aparece pessoa-Lua: mãe, mulher da família, público, quem cuida',
+    pessoa:'Aparece uma pessoa da Lua: mãe, alguém da família, o público, quem cuida',
     corpo:'Corpo: sono, apetite, estômago e líquidos, ritmo alterado'
   },
   mercury:{
     humor:{f:'Cabeça rápida: vontade de escrever, combinar, resolver pendência',
            p:'Pensamento acelerado sem pouso, mal-entendido, dispersão'},
-    pessoa:'Aparece pessoa-Mercúrio: irmão, colega, intermediário, quem traz recado',
+    pessoa:'Aparece uma pessoa de Mercúrio: irmão, colega, intermediário, quem traz recado',
     corpo:'Corpo: mãos, respiração, nervos, tensão de fala ou de leitura'
   },
   venus:{
     humor:{f:'Humor ameno: vontade de agradar, de gastar bem, de estar com alguém',
            p:'Preguiça de conflito, adiamento, gasto por consolo'},
-    pessoa:'Aparece pessoa-Vênus: namorada, amiga, sócia, quem media e agrada',
+    pessoa:'Aparece uma pessoa de Vênus: par amoroso, amizade, sociedade, quem media e agrada',
     corpo:'Corpo: aparência, pele e cabelo, apetite por doce, sensação de bem-estar'
   },
   mars:{
     humor:{f:'Ímpeto útil: vontade de cortar, decidir, executar sem rodeio',
            p:'Irritação de pavio curto, pressa, atrito por palavra dura'},
-    pessoa:'Aparece pessoa-Marte: rival, militar, cirurgião, quem confronta',
+    pessoa:'Aparece uma pessoa de Marte: rival, militar, cirurgião, quem confronta',
     corpo:'Corpo: febre, corte, esforço físico, dor aguda ou acidente pequeno'
   },
   jupiter:{
     humor:{f:'Humor expansivo: confiança, generosidade, vontade de prometer',
            p:'Exagero em promessa ou gasto, otimismo que ignora a conta'},
-    pessoa:'Aparece pessoa-Júpiter: mentor, professor, alguém mais velho ou de fora',
+    pessoa:'Aparece uma pessoa de Júpiter: mentor, professor, alguém mais velho ou de fora',
     corpo:'Corpo: apetite, peso, sensação de inchaço ou de vigor amplo'
   },
   saturn:{
     humor:{f:'Humor sóbrio: paciência, vontade de organizar e de durar',
            p:'Peso, desânimo, sensação de estar atrasado ou sozinho'},
-    pessoa:'Aparece pessoa-Saturno: pai, superior, credor, quem cobra ou limita',
+    pessoa:'Aparece uma pessoa de Saturno: pai, superior, credor, quem cobra ou limita',
     corpo:'Corpo: ossos, dentes, pele seca, rigidez, frio e cansaço acumulado'
   }
 };
@@ -150,7 +150,7 @@ const MANIF_CASA_FORMAS=[
   /* 9 — doutrina, estrangeiro, viagem longa */
   {casa:9,q:'f',pl:['jupiter','mercury','sun'],t:'Estudo destrava: curso, leitura, tese, aula que enfim rende'},
   {casa:9,q:'*',pl:['jupiter','mercury','venus'],t:'Assunto de estrangeiro: viagem, língua, documento, pessoa de fora'},
-  {casa:9,q:'*',pl:['jupiter','sun','saturn'],t:'Questão de fé, princípio ou orientação — o que se tem por verdadeiro'},
+  {casa:9,q:'*',pl:['jupiter','sun','saturn'],t:'Questão de fé, princípio ou orientação: o que se tem por verdadeiro'},
   {casa:9,q:'p',pl:['mars','saturn','mercury'],t:'Discórdia doutrinária, atrito com professor, plano de viagem que trava'},
 
   /* 10 — ofício, honras, reputação */
@@ -310,7 +310,7 @@ function manifCandidatas(dia, opts){
     const N=MANIF_NATURAL[G.pl]; if(!N)return;
     const base=brutoMax*Math.min(1,(G.peso/(gMax||1)));
     const casasTxt=G.casas.length
-      ? ' — pelas casas '+G.casas.join(', ')+' do dia' : '';
+      ? ', pelas casas '+G.casas.join(', ')+' do dia' : '';
     const põe=(tipo,texto,q,tema,porque)=>out.push({
       tipo, texto, planetaBase:G.pl, qualidade:rotDia, qualidadeForma:q,
       casa:null, tema, peso:+(base*MANIF_PESO_NATURAL[tipo]).toFixed(4),
@@ -353,7 +353,7 @@ function manifPorque(forma,tema,envolvidos,share){
 /* ------------------------------------------------------------
    6 · A HIPÓTESE “NADA PERCEPTÍVEL”
    Não é decoração. É a hipótese de base: mesmo com convergência
-   forte, o mais frequente é o dia passar sem facto exterior
+   forte, o mais frequente é o dia passar sem fato exterior
    registável. O seu peso cai à medida que o índice sobe, mas nunca
    desaparece — e num dia calmo domina a lista inteira.
    ------------------------------------------------------------ */

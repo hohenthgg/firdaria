@@ -227,9 +227,11 @@ const R2=await pg.evaluate(async()=>{
    const S=pvSimples(cinco);
    const txt=S.acontecimento+' '+S.porque+' '+S.quem;
    ok('o texto simples desse período fala em filho', /filho/i.test(txt), S.acontecimento);
-   ok('o texto simples traz a janela datada',
-     /\d{4}/.test(S.acontecimento)&&/janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(S.acontecimento),
-     S.acontecimento);
+   /* a janela saiu da frase e virou a linha debaixo do título */
+   ok('a data simples traz a janela por extenso',
+     /\d{4}/.test(pvPrazo(cinco))&&/janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro/i.test(pvPrazo(cinco)),
+     pvPrazo(cinco));
+   ok('o título simples é uma inclinação, e não um anúncio', /tendem? a/.test(pvAssunto(cinco))&&!/gravidez/i.test(pvAssunto(cinco)), pvAssunto(cinco));
    ok('quando o campo é ambíguo, as duas casas são nomeadas por ordem',
      !cinco.ambiguo||/mais prov/i.test(S.quem), S.quem);
  }
@@ -368,7 +370,7 @@ const R2=await pg.evaluate(async()=>{
    :('máxima '+Math.max.apply(null,evs.map(meses)).toFixed(1)+' meses'));
  const ings=evs.filter(e=>e.ingresso);
  ok('há ingressos no mapa de teste, e todos dizem "a partir de"',
-   ings.length>0&&ings.every(e=>/a partir de/i.test(pvSimples(e).acontecimento)),
+   ings.length>0&&ings.every(e=>/^a partir de/i.test(pvPrazo(e))),
    ings.length+' ingressos');
  /* o que não pode aparecer é uma JANELA de duas datas — "março de 2027
     a julho de 2050" ou "junho–agosto de 2027". O padrão largo que tinha
@@ -428,9 +430,14 @@ const R2=await pg.evaluate(async()=>{
  /* ---------- §6.6 o toggle ---------- */
  modoTecnicoDefinir(false);
  ok('o modo técnico nasce desligado e pode ser desligado', modoTecnico()===false);
- irPara('tempo'); renderPreditivas();
+ /* a vida inteira só é calculada com a dobra aberta */
+ irPara('tempo'); document.getElementById('pv-wrap').open=true; renderPreditivas();
  await new Promise(r=>setTimeout(r,400));
  const ids=[...document.querySelectorAll('[data-pvev]')].map(x=>x.dataset.pvev);
+ /* daqui para a frente, no nível simples, só entra data com apoio de duas técnicas */
+ const fut=pvEventos().filter(e=>e.dPico>new Date()), mostra=fut.filter(e=>ids.includes(e.id));
+ ok('no nível simples só aparecem datas futuras com apoio', mostra.every(pvFirme), mostra.length+' de '+fut.length);
+ ok('o passado aparece inteiro, para conferir', pvEventos().filter(e=>e.dPico<new Date()&&e.tier!=='sinal').length>30);
  let tudo=(document.getElementById('pv-body')||{}).textContent||'';
  for(const id of ids.slice(0,8)){
    PV_OPEN=id; renderPreditivas();

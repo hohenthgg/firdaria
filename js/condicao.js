@@ -62,20 +62,26 @@ function condicaoDe(k,ctx){
   /* 1 · dignidade essencial */
   const digs=digProprias(k,L,diurno);
   if(digs.includes('domicílio'))      add('dignidade',2,'em domicílio: dispõe de si, não depende de terceiro para entregar');
-  else if(digs.includes('exaltação')) add('dignidade',2,'em exaltação: é honrado acima do próprio peso — promete mais do que sustenta sozinho');
+  else if(digs.includes('exaltação')) add('dignidade',2,'em exaltação: é honrado acima do próprio peso; promete mais do que sustenta sozinho');
   else if(digs.includes('exílio'))    add('dignidade',-2,'em exílio: opera por meios que não são os seus');
   else if(digs.includes('queda'))     add('dignidade',-2,'em queda: o assunto tende a ser tratado tarde ou de menos');
   else if(digs.includes('triplicidade'))add('dignidade',1,'em triplicidade própria: apoio de fundo, sem posse do signo');
   else if(digs.includes('termo'))     add('dignidade',1,'em termo próprio: apoio no grau');
   else if(digs.includes('face'))      add('dignidade',0,'apenas em face própria: apoio mínimo');
-  else                                add('dignidade',0,'peregrino: sem dignidade na posição — depende de quem o dispõe');
+  else                                add('dignidade',0,'peregrino: sem dignidade na posição, depende de quem o dispõe');
+  /* a debilidade não apaga a dignidade menor: Marte em Câncer, de noite, está em
+     queda e tem a triplicidade da água. As duas coisas são ditas */
+  if(digs.includes('exílio')||digs.includes('queda')){
+    if(digs.includes('triplicidade'))add('dignidade menor',1,'com a triplicidade '+(diurno?'do dia':'da noite')+': tem algum chão no signo');
+    else if(digs.includes('termo'))  add('dignidade menor',1,'em termo próprio: tem algum apoio no grau');
+  }
 
-  /* 2 · seita: o planeta está no time da carta? */
+  /* 2 · seita: o planeta está no time do mapa? */
   const naSeita=(diurno?SETA_DIA:SETA_NOITE).includes(k)
     ||(k==='mercury'&&((diurno&&n360(L-ctx.sunLon)>180)||(!diurno&&n360(L-ctx.sunLon)<180)));
   if(k!=='mercury')add('seita',naSeita?1:-1,naSeita
-    ?'em seita: joga a favor da natureza da carta'
-    :'fora de seita: age contra o tom da carta e custa mais caro');
+    ?'em seita: joga a favor da natureza do mapa'
+    :'fora de seita: age contra o tom do mapa e custa mais caro');
   else add('seita',naSeita?1:0,naSeita?'oriental/ocidental conforme a seita':'sem vantagem de seita');
 
   /* 3 · angularidade: tem palco para agir? */
@@ -88,7 +94,7 @@ function condicaoDe(k,ctx){
   /* 4 · relação com o Sol: cazimi, combustão, sob os raios */
   if(k!=='sun'&&ctx.sunLon!=null){
     const d=adiff(L,ctx.sunLon);
-    if(d<0.28)      add('luz',2,'cazimi: no coração do Sol — assunto conduzido pelo centro da vida');
+    if(d<0.28)      add('luz',2,'cazimi: no coração do Sol: assunto conduzido pelo centro da vida');
     else if(d<8.5)  add('luz',-2,'combusto: o assunto fica encoberto pela vontade central');
     else if(d<15)   add('luz',-1,'sob os raios: opera com pouca visibilidade');
     else            add('luz',0,'livre dos raios do Sol');
@@ -115,6 +121,9 @@ function condicaoDe(k,ctx){
       'depende de '+PT_NAME[disp]+(rec.length?(', que o acolhe ('+recTexto(rec[0])+')')
         :', que não o acolhe por nenhuma dignidade'));
   }
+  /* a Lua e Vênus são femininas: "é honrada", "que a acolhe" */
+  if(k==='moon'||k==='venus')F.forEach(x=>{x.t=x.t.replace('é honrado','é honrada').replace('sozinho','sozinha').replace('que o acolhe','que a acolhe').replace('que não o acolhe','que não a acolhe')
+    .replace('de quem o dispõe','de quem a dispõe').replace('combusto:','combusta:').replace('retrógrado:','retrógrada:').replace('peregrino:','peregrina:');});
   const soma=F.reduce((s,x)=>s+x.v,0);
   const nivel=soma>=4?'capaz':soma>=1?'condicional':soma>=-2?'limitado':'impedido';
   const nivelTxt={

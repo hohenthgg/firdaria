@@ -215,10 +215,16 @@ function parseAspectarianURL(url){
   let u;
   try{u=new URL(url.trim());}catch(e){return {ok:false,err:'link inválido — cole a URL completa do Aspectarian'};}
   const q=u.searchParams;
-  const date=q.get('date'), lat=parseFloat(q.get('lat')), lon=parseFloat(q.get('long')), tz=q.get('t')||'UTC';
-  const name=q.get('name')||q.get('n')||'mapa';
-  if(!date||isNaN(lat)||isNaN(lon))return {ok:false,err:'o link precisa conter date, lat e long'};
-  return {ok:true,date,lat,lon,tz,name};
+  const date=q.get('date'), lat=parseFloat(q.get('lat')), lon=parseFloat(q.get('long')); let tz=q.get('t'), aviso='';
+  const name=nomeLimpo(q.get('name')||q.get('n'))||'mapa';
+  if(!date||isNaN(lat)||isNaN(lon))return {ok:false,err:'o link não traz a data e o lugar de nascimento. Abra o mapa no Aspectarian e copie o endereço inteiro.'};
+  if(!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(date))return {ok:false,err:'o link não traz a hora de nascimento. Sem ela não há Ascendente nem casas.'};
+  /* fuso ausente não vira UTC em silêncio: vale o da cidade mais próxima, e o app diz qual usou */
+  if(!tz){ const c=(typeof cidadePerto==='function')?cidadePerto(lat,lon):null;
+    if(!c)return {ok:false,err:'o link não diz o fuso horário. Monte o mapa pela cidade, no formulário acima.'};
+    tz=c.tz; aviso='o link não dizia o fuso: usei o de '+c.nome+', a cidade mais próxima'; }
+  if(typeof fusoValido==='function'&&!fusoValido(tz))return {ok:false,err:'o fuso do link não é reconhecido. Monte o mapa pela cidade, no formulário acima.'};
+  return {ok:true,date,lat,lon,tz,name,aviso};
 }
 
 /* ---------- orquestrador: link → natal + todas as RS ---------- */
@@ -246,7 +252,7 @@ function importAspectarian(url, onProgress){
       }
       if(onProgress)onProgress(Math.min(1,(y-by-1)/Math.max(1,nowY-by)));
       if(y<=nowY)setTimeout(step,0);
-      else resolve({name:P.name,birthISO,natalText,rsTexts,place:{lat:P.lat,lon:P.lon,tz:P.tz}});
+      else resolve({name:P.name,birthISO,natalText,rsTexts,place:{lat:P.lat,lon:P.lon,tz:P.tz},aviso:P.aviso});
     };
     step();
   });

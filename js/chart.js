@@ -9,7 +9,9 @@ let ERA_TXT={}, NATAL_ASP={}, PROMESSAS=[], STR={}, EL={}, MO={}, HAS={}, CHARTM
 
 const n360=x=>{x%=360;return x<0?x+360:x;};
 const adiff=(a,b)=>{let d=Math.abs(n360(a)-n360(b))%360;return d>180?360-d:d;};
-const zfmt=L=>{const s=Math.floor(n360(L)/30),d=n360(L)%30;return SG[s]+' '+Math.floor(d)+'°'+String(Math.round((d%1)*60)).padStart(2,'0')+'′';};
+/* minuto arredondado, sem nunca virar 30°: 29°59′56″ de Câncer ainda é Câncer */
+const minutosNoSigno=L=>Math.min(1799,Math.round((n360(L)%30)*60));
+const zfmt=L=>{const s=Math.floor(n360(L)/30),t=minutosNoSigno(L);return SG[s]+' '+Math.floor(t/60)+'°'+String(t%60).padStart(2,'0')+'′';};
 const signOf=L=>Math.floor(n360(L)/30);
 /* termLord vive agora em termos.js, que trata os limites como SISTEMAS
    selecionáveis (egípcio e ptolomaico) e devolve também o segmento. */
@@ -35,6 +37,25 @@ function houseByRule(L,cusps){ // casa funcional (quadrante + regra dos 5°)
 }
 /* dignityOf e aspectBetween vivem em dignidades.js — motor único */
 /* ---------- construir NATAL a partir do parse ---------- */
+/* ---------- precisão: os segundos de volta ao mapa salvo ----------
+   O texto salvo guarda graus e minutos; o cálculo precisa dos segundos. Meio
+   minuto de arco no Sol são doze minutos de relógio na revolução: até 2,6° no
+   Ascendente dela, e 26° na de Vênus. Quando o texto foi gerado pelo próprio
+   app, as dezenove posições batem com o recálculo dentro de meio minuto: aí
+   vale o valor exato. Mapa colado de outra fonte não bate em tudo e fica como
+   a pessoa o colou. */
+function comSegundos(parsed,birthISO){
+  const pl=(typeof STATE!=='undefined'&&STATE.natal&&STATE.natal.place)||null;
+  if(typeof Astronomy==='undefined'||!pl||!isFinite(pl.lat)||!isFinite(pl.lon))return parsed;
+  let ex; try{ex=computeChart(new Date(birthISO),pl.lat,pl.lon);}catch(e){return parsed;}
+  const bate=(a,b)=>a!=null&&b!=null&&adiff(a,b)<=31/3600;
+  const ok=Object.keys(PT_NAME).every(k=>parsed.pts[k]&&bate(parsed.pts[k].lon,ex.pts[k].lon))
+    &&parsed.cusps.every((c,i)=>bate(c,ex.cusps[i]));
+  if(!ok)return parsed;
+  const pts=Object.assign({},parsed.pts);
+  Object.keys(ex.pts).forEach(k=>{if(pts[k])pts[k]=Object.assign({},pts[k],{lon:ex.pts[k].lon});});
+  return Object.assign({},parsed,{pts,cusps:ex.cusps.slice(),asc:ex.asc,mc:ex.mc});
+}
 function buildChart(parsed, birthISO, sectMode, name){
   // cúspide ausente NÃO vira 0° de Áries — interrompe e informa o que falta
   const faltando=[];
@@ -44,6 +65,7 @@ function buildChart(parsed, birthISO, sectMode, name){
     const uniq=[...new Set(faltando)].sort((a,b)=>a-b);
     throw new Error('Cúspides ausentes (casas '+uniq.join(', ')+'). O cálculo foi interrompido: informe todas as 12 cúspides — nenhuma é assumida como 0° de Áries.');
   }
+  parsed=comSegundos(parsed,birthISO);
   const cusps=parsed.cusps.slice();
   const asc=parsed.asc, mcv=parsed.mc!==null?parsed.mc:cusps[9];
   BIRTH=new Date(birthISO).getTime();
@@ -55,7 +77,7 @@ function buildChart(parsed, birthISO, sectMode, name){
      Sol a menos de 5° da cúspide da 7ª. */
   const solAcimaHorizonte=n360(parsed.pts.sun.lon-asc)>=180;
   let sect=sectMode&&sectMode!=='auto'?sectMode:(solAcimaHorizonte?'diurno':'noturno');
-  FIRD=(sect==='diurno'?FIRD_DIURNAL:FIRD_NOCTURNAL).map(x=>x.slice());
+  FIRD=firdSerie(sect);
   // lotes
   const sunL=parsed.pts.sun.lon, moonL=parsed.pts.moon.lon;
   const fortL=parsed.pts.fort?parsed.pts.fort.lon:n360(sect==='diurno'?asc+moonL-sunL:asc+sunL-moonL);
@@ -146,7 +168,7 @@ function buildChart(parsed, birthISO, sectMode, name){
   w3.forEach(([_,L])=>{EL[SIGN_ELEM[signOf(L)]]+=3;MO[SIGN_MODE[signOf(L)]]+=3;});
   PL.forEach(k=>{if(pts[k]){EL[SIGN_ELEM[signOf(pts[k].lon)]]+=1;MO[SIGN_MODE[signOf(pts[k].lon)]]+=1;}});
   NATAL={sect,asc,mc:mcv,cusps,pts,rulers,aspRecompostos,houseTheme:HOUSE_SHORT,angStars,
-    loop:loops[0]||[], meta:{receptions,finals,loops,name:name||'mapa',ascRuler:rulers[1]}};
+    loop:loops[0]||[], meta:{receptions,finals,loops,name:nomeLimpo(name)||'mapa',ascRuler:rulers[1]}};
   // textos derivados
   buildEraTexts(); buildAspLabels(); buildOlavoFallback(); buildPromises(); buildConteudoDyn();
   CHARTMETA.temper=(typeof temperEngine==='function')?temperEngine():null;

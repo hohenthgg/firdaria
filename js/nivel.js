@@ -41,6 +41,7 @@ function modoTecnicoAlternar(){ return modoTecnicoDefinir(!NIVEL_TEC); }
 function nivelAplicarClasse(){
   if(typeof document==='undefined'||!document.body)return;
   document.body.classList.toggle('tecnico', !!NIVEL_TEC);
+  document.querySelectorAll('[data-nivtec]').forEach(b=>{b.classList.toggle('on',!!NIVEL_TEC);b.setAttribute('aria-checked',NIVEL_TEC?'true':'false');});
 }
 
 /* ---------- vocabulário proibido no nível simples ----------
@@ -81,11 +82,11 @@ function nivelLigarEventos(reRender){
     else nivelReRender();
   });
 }
-/* re-desenha o que estiver montado, sem saber de que aba se trata */
+/* redesenha a aba aberta, sem tirar a pessoa do lugar; as outras se
+   desenham ao serem abertas */
 function nivelReRender(){
-  ['renderPreditivas','renderHoje','renderRS','renderProb','renderSaude','renderTempo']
-    .forEach(fn=>{ if(typeof window!=='undefined'&&typeof window[fn]==='function'){
-      try{ window[fn](); }catch(e){} } });
+  const y=window.scrollY, p=document.body.dataset.tab;
+  if(typeof irPara==='function'&&p){ irPara(p,true); window.scrollTo({top:y,behavior:'instant'}); }
 }
 
 if(typeof window!=='undefined'){
