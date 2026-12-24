@@ -14,7 +14,8 @@ const PROB_UI={
   data:null,          // dia local selecionado
   periodo:7,          // 1, 7, 30 ou 90
   tema:null,          // filtro por casa
-  retornos:[]         // retornos adicionais ligados
+  retornos:[],        // retornos adicionais ligados
+  dob:{}              // dobras abertas
 };
 const PROB_QGLIFO={facilitada:'▲', pressionada:'▼', mista:'◆', 'sem dados':'·'};
 
@@ -27,34 +28,45 @@ function probCabecalhoHTML(){
   const d=probDataAtual();
   const F=(typeof fusoEstado==='function')?fusoEstado():{definido:false};
   const T=(typeof termosEstado==='function')?termosEstado():null;
-  const per=[[1,'dia'],[7,'7 dias'],[30,'30 dias'],[90,'90 dias']];
-  return '<div class="pb-top">'
-    +'<div class="pb-nav">'
-      +'<button class="pb-b" data-probdia="-1" aria-label="dia anterior">‹</button>'
-      +'<b>'+dataLocalLegivel(d)+'</b>'
-      +'<button class="pb-b" data-probdia="1" aria-label="dia seguinte">›</button>'
-      +'<button class="pb-b pb-hoje" data-probhoje="1">Hoje</button>'
-    +'</div>'
-    +'<div class="pb-seg" role="group" aria-label="período">'
-      +per.map(([n,r])=>'<button class="pb-p'+(PROB_UI.periodo===n?' on':'')
-        +'" data-probper="'+n+'">'+r+'</button>').join('')
-    +'</div>'
-    +'<div class="pb-cfg">'
-      +'<label>Termos <select id="pb-termos">'
-        +(T?T.disponiveis.map(s=>'<option value="'+s.id+'"'
-            +(s.id===T.emUso?' selected':'')+'>'+s.nome+'</option>').join(''):'')
-        +(T&&T.pendente?('<option value="" disabled>'+T.pendente.nome
-            +' (pendente)</option>'):'')
-      +'</select></label>'
-      +'<span class="pb-tz">'+(F.definido?('fuso '+F.tz)
-        :'<button class="pb-b" data-probtz="1">definir fuso</button>')+'</span>'
-    +'</div>'
-    +'</div>'
-    +'<p class="pb-aviso">'+PROB_AVISO+'</p>'
+  return '<div class="rs-cab"><div><h2>Probabilidades</h2></div>'
+    +'<div class="rv-ctl">'
+      +'<button class="rv-nav" data-probdia="-1" aria-label="dia anterior">‹</button>'
+      +'<b class="pb-dia">'+dataLocalLegivel(d)+'</b>'
+      +'<button class="rv-nav" data-probdia="1" aria-label="dia seguinte">›</button>'
+      +'<button class="bt-l" data-probhoje="1">Hoje</button>'
+    +'</div></div>'
     +(F.aviso?('<p class="pb-alerta">'+F.aviso+'</p>'):'')
-    +(T&&T.aviso?('<p class="pb-alerta">'+T.aviso+'</p>'):'')
-    +(T?('<p class="pb-nota">Sistema de termos em uso: <b>'+T.nome
-        +'</b>. '+T.nota+'</p>'):'');
+    +(T&&T.aviso?('<p class="pb-alerta">'+T.aviso+'</p>'):'');
+}
+/* período do gráfico e do mapa de calor */
+function probPeriodoHTML(){
+  return '<div class="pb-seg" role="group" aria-label="período">'
+    +[[7,'7 dias'],[30,'30 dias'],[90,'90 dias']].map(([n,r])=>'<button class="nchip'+(PROB_UI.periodo===n?' on':'')
+      +'" data-probper="'+n+'">'+r+'</button>').join('')+'</div>';
+}
+function probTermosCfgHTML(){
+  const F=(typeof fusoEstado==='function')?fusoEstado():{definido:false};
+  const T=(typeof termosEstado==='function')?termosEstado():null;
+  return '<div class="pb-cfg"><label>Tábua de termos <select id="pb-termos">'
+      +(T?T.disponiveis.map(x=>'<option value="'+x.id+'"'+(x.id===T.emUso?' selected':'')+'>'+x.nome+'</option>').join(''):'')
+      +(T&&T.pendente?('<option value="" disabled>'+T.pendente.nome+' (pendente)</option>'):'')
+    +'</select></label><span class="pb-tz">'+(F.definido?('Fuso '+F.tz)
+      :'<button class="lk" data-probtz="1">definir fuso</button>')+'</span></div>'
+    +(T?('<p class="pb-nota">Em uso: <b>'+T.nome+'</b>. '+T.nota+'</p>'):'');
+}
+/* a frase do dia e os doze assuntos em ordem */
+function probLeadHTML(R){
+  const A=R.temaDominante,B=R.temaSegundo; if(!A||!A.bruto)return '<p class="tp-lead">Nenhum assunto se destaca neste dia.</p>';
+  const hoje=probDataAtual()===hojeLocal(), q={facilitada:'com facilidade',pressionada:'sob pressão',mista:'com apoio e atrito'}[R.qualidade.rotulo];
+  return '<p class="tp-lead">'+(hoje?'Hoje':'Neste dia')+', o assunto mais tocado é <em>'+LT_CURTO[A.casa]+'</em>'+(q?', '+q:'')+'.</p>';
+}
+function probTemasHTML(R){
+  const max=Math.max(1,...R.temas.map(t=>t.bruto));
+  return '<ul class="hj-at pb-doze">'+R.temas.slice().sort((a,b)=>b.bruto-a.bruto).map(t=>
+    '<li><button data-probtema="'+t.casa+'"><div><b>'+cap1(LT_CURTO[t.casa])+'</b><span>casa '+t.casa+'</span>'
+      +'<i title="'+t.qualidade.rotulo+'">'+(PROB_QGLIFO[t.qualidade.rotulo]||'')+'</i></div>'
+      +'<u style="--v:'+(100*t.bruto/max).toFixed(0)+'%"></u></button></li>').join('')+'</ul>'
+    +'<p class="hj-nota">A barra compara os assuntos entre si neste dia. ▲ com facilidade, ▼ sob pressão, ◆ os dois.</p>';
 }
 
 /* ---------- síntese do dia ---------- */
@@ -72,14 +84,14 @@ function probSinteseHTML(R){
     +c('índice de ativação', String(R.indice), 'do tema dominante · 0 a 100', 'pb-idx')
     +c('qualidade', (PROB_QGLIFO[Q.rotulo]||'')+' '+Q.rotulo,
        Q.facilita+'% facilita · '+Q.pressiona+'% pressiona', 'q-'+Q.rotulo)
-    +c('confiança', C.rotulo, C.tecnicas+' técnica(s) independente(s)')
+    +c('técnicas independentes', String(C.tecnicas), 'que falam do mesmo dia')
     +c('termo mais reiterado', adm?adm.nome:'—',
        adm?(adm.eventos.length+' ativação(ões) sob a sua administração'):'')
     +c('pico do dia', R.pico?R.pico.hora:'—',
        R.pico?(R.pico.exato?'aspecto exato':'menor orbe do dia'):'')
     +'</div>'
     +'<p class="pb-nota">'+Q.nota+'</p>'
-    +'<p class="pb-nota">'+C.nota+' '+C.aviso+'</p>';
+    ;
 }
 
 /* ---------- gráfico de manifestações possíveis ----------
@@ -108,22 +120,20 @@ function manifBarrasHTML(R){
        barra a barra, quando o utilizador a pedir. */
     return '<details class="mf-l '+cls+'">'
       +'<summary>'
-        +'<span class="mf-t"><i>'+(MANIF_ICONE[b.tipo]||'·')+'</i>'+b.texto+'</span>'
+        +'<span class="mf-t">'+b.texto+'</span>'
         +'<span class="mf-bar"><b style="width:'+larg.toFixed(1)+'%"></b></span>'
-        +'<span class="mf-p">'+b.share.toFixed(1)+'%</span>'
+        +'<span class="mf-p">'+b.share.toFixed(0)+'%</span>'
       +'</summary>'
       +'<p class="mf-sub">'+sub+'</p>'
       +'<ul class="mf-por">'+b.porque.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
       +'</details>';
   }).join('');
-  return '<div class="mf-wrap">'
-    +'<p class="pb-nota mf-av">'+M.aviso+'</p>'
-    +'<div class="mf-list" role="list">'+linhas+'</div>'
-    +'<p class="pb-nota">'+M.nota+'</p>'
-    +'<p class="pb-nota"><b>Como a hipótese de base é calculada:</b> '
-      +M.formulaNada+'. Índice do dia '+M.indiceDia+' → esta hipótese pesa '
-      +(M.nada.share||0).toFixed(1)+'% da lista.</p>'
-    +'</div>';
+  return '<div class="mf-wrap"><div class="mf-list" role="list">'+linhas+'</div></div>';
+}
+function manifNotasHTML(R){
+  let M; try{ M=manifRanking(R,{limite:PROB_UI.manifLimite||9}); }catch(e){ return ''; }
+  return '<p class="pb-nota">'+M.aviso+'</p><p class="pb-nota">'+M.nota+'</p>'
+    +'<p class="pb-nota"><b>Como a hipótese de base é calculada:</b> '+M.formulaNada+'. '+(modoTecnico()?'Índice do dia '+M.indiceDia+', que dá a ela ':'Hoje ela fica com ')+(M.nada.share||0).toFixed(1).replace('.',',')+'% da lista.</p>';
 }
 
 /* ---------- gráfico temporal dos quatro temas mais ativados ---------- */
@@ -138,14 +148,14 @@ function probGraficoHTML(serie){
   const n=serie.length;
   const x=i=>ml+(W-ml-8)*(n===1?0.5:i/(n-1));
   const y=v=>mt+(H-mt-mb)*(1-v/100);
-  const cores=['var(--acc)','var(--accb)','var(--gold)','#5abec8'];
+  const cores=['#F0705F','#EFE5D0','#A99D88','#8C4A42'];
   let g='<svg class="pb-svg" viewBox="0 0 '+W+' '+H+'" role="img" '
     +'aria-label="índice de ativação dos quatro temas mais ativados ao longo do período">';
   [0,25,50,75,100].forEach(v=>{
     g+='<line x1="'+ml+'" y1="'+y(v)+'" x2="'+(W-8)+'" y2="'+y(v)
       +'" stroke="rgba(255,255,255,.07)"/>'
       +'<text x="'+(ml-6)+'" y="'+(y(v)+3)+'" text-anchor="end" '
-      +'font-size="9" fill="var(--dim2)">'+v+'</text>';
+      +'font-size="9" fill="var(--dim2)">'+(modoTecnico()?v:v===0?'menos':v===100?'mais':'')+'</text>';
   });
   top.forEach((casa,ci)=>{
     const pts=serie.map((R,i)=>{
@@ -239,7 +249,7 @@ function probExplicacaoHTML(R){
             +(A.coincidencias.length?('<br><b>confirmação menor:</b> '
               +A.coincidencias.map(c=>c.texto).join('; ')):'')
             +(A.ingresso?('<br>ingresso em novo termo: de '+PT_NAME[A.ingresso.de]
-              +' para '+PT_NAME[A.ingresso.para]+' — '+A.ingresso.nota):'')
+              +' para '+PT_NAME[A.ingresso.para]+': '+A.ingresso.nota):'')
             +'</dd></div>'):'')
           +'<div><dt>testemunhos</dt><dd><ul class="pb-tst">'
             +P.evidencias.map(t=>'<li><b>'+t.weight.toFixed(1)+'</b> '+t.explanation
@@ -249,18 +259,15 @@ function probExplicacaoHTML(R){
     }).join('');
     /* leitura breve por padrão: só o tema dominante — ou o filtrado —
        vem aberto; os demais expandem sob clique */
-    const aberto=(PROB_UI.tema===T.casa)||(!PROB_UI.tema&&T===temas[0]);
+    const aberto=PROB_UI.tema===T.casa;
     return '<details class="pb-tema"'+(aberto?' open':'')+'>'
       +'<summary><b>'+T.rotulo+'</b> <span>casa '+T.casa+'</span>'
-      +'<i class="pb-badge">índice '+T.indice+'</i>'
+      +(modoTecnico()?'<i class="pb-badge">índice '+T.indice+'</i>':'')
       +'<i class="pb-badge q-'+T.qualidade.rotulo+'">'
         +(PROB_QGLIFO[T.qualidade.rotulo]||'')+' '+T.qualidade.rotulo+'</i>'
-      +'<i class="pb-badge">confiança '+T.confianca.rotulo+'</i>'
       +'<i class="pb-badge">'+ev.length+' contato(s)</i></summary>'
-      +'<p class="pb-nota">Por que apareceu: '+T.fontes.length+' fonte(s) — '
-        +T.confianca.familias.join(', ')+'. Bruto '+T.bruto.toFixed(2)
-        +' (soma ingênua seria '+T.brutoIngenuo.toFixed(1)+'), convertido pelo '
-        +R.formulaIndice+'.</p>'
+      +'<p class="pb-nota">Por que apareceu: '+T.confianca.familias.join(', ')+'.'+(modoTecnico()?' Bruto '+T.bruto.toFixed(2)
+        +' (soma ingênua seria '+T.brutoIngenuo.toFixed(1)+'), convertido pelo '+R.formulaIndice+'.':'')+'</p>'
       +linhas+'</details>';
   }).join('');
 }
@@ -270,16 +277,14 @@ function probTermosHTML(){
   let L=[];
   try{ L=probLinhaDosTermos(probDataAtual()); }catch(e){ L=[]; }
   if(!L.length)return '';
-  return '<section class="pb-s"><h4>Linha dos termos '
-    +'<i>quem administra o grau que cada transitante ocupa</i></h4>'
-    +'<div class="pb-termos">'+L.map(x=>
+  return '<section class="pb-s"><div class="pb-termos">'+L.map(x=>
       '<div class="pb-tm"><span class="pb-tg">'+(x.glifo||'')+'︎</span>'
       +'<b>'+x.nome+'</b>'
       +'<em>'+x.signo+' '+x.grau.toFixed(1)+'° · termo de '+x.senhorNome+'</em>'
       +'<i>segmento '+x.inicio+'–'+x.fim+'°'
         +(x.proximaTroca?(' · troca em '+fdate(new Date(x.proximaTroca))):'')+'</i>'
       +(x.coincidencias.length?('<span class="pb-conf">também '
-        +x.coincidencias.join(' e ')+' — confirmação menor</span>'):'')
+        +x.coincidencias.join(' e ')+': confirmação menor</span>'):'')
       +'</div>').join('')+'</div></section>';
 }
 
@@ -293,22 +298,29 @@ function renderProb(){
   }
   const d=probDataAtual();
   const R=dailyActivation(d,{retornos:PROB_UI.retornos});
-  const serie=PROB_UI.periodo>1
-    ? probSerie(d, PROB_UI.periodo, {retornos:PROB_UI.retornos}) : [R];
-  el.innerHTML=probCabecalhoHTML()
-    +'<section class="pb-s"><h4>Síntese do dia</h4>'+probSinteseHTML(R)+'</section>'
-    +'<section class="pb-s"><h4>Formas possíveis <i>plausibilidade relativa, '
-      +'não probabilidade</i></h4>'+manifBarrasHTML(R)+'</section>'
-    +(serie.length>1
-      ? '<section class="pb-s"><h4>Temas suscitados <i>quatro mais ativados</i></h4>'
-        +probGraficoHTML(serie)
-        +'<h4 class="pb-h2">Mapa de calor <i>doze temas × dias — clique num dia</i></h4>'
-        +probHeatmapHTML(serie)+'</section>'
-      : '')
-    +probTermosHTML()
-    +'<section class="pb-s"><h4>Explicação auditável'
-      +(PROB_UI.tema?(' <button class="pb-b" data-probtema="">limpar filtro</button>'):'')
-      +'</h4>'+probExplicacaoHTML(R)+'</section>';
+  const dob=(id,tit,corpo)=>'<details class="dob" data-pbdob="'+id+'"'+(PROB_UI.dob[id]?' open':'')+'><summary>'+tit+'</summary><div>'+corpo+'</div></details>';
+  el.innerHTML=probCabecalhoHTML()+probLeadHTML(R)
+    +'<p class="pb-aviso">'+PROB_AVISO+'</p>'
+    +'<div class="hj-2 pb-2">'
+      +'<section class="hj-s"><h3>Formas possíveis</h3>'+manifBarrasHTML(R)+'</section>'
+      +'<section class="hj-s"><h3>Assuntos do dia</h3>'+probTemasHTML(R)+'</section></div>'
+    +dob('dias','Os próximos dias, assunto por assunto','<div id="pb-serie"></div>')
+    +dob('porque','De onde vem cada número: contatos, janelas e testemunhos',
+      (PROB_UI.tema?'<button class="lk" data-probtema="">Ver todos os assuntos</button>':'')+probExplicacaoHTML(R))
+    +dob('termos','Termos: quem administra o grau de cada planeta',probTermosCfgHTML()+probTermosHTML())
+    +dob('ler','Como ler estes números',(modoTecnico()?probSinteseHTML(R):'')+manifNotasHTML(R));
+  if(PROB_UI.dob.dias)probSerieMostrar();
+  probLigarEventos();
+}
+/* A série de dias só é calculada quando a dobra é aberta: são centenas de
+   aspectos por dia, e ninguém deve esperar por um gráfico que não pediu. */
+function probSerieMostrar(){
+  const el=document.getElementById('pb-serie'); if(!el)return;
+  el.innerHTML=probPeriodoHTML()+'<p class="pb-nota" role="status">Calculando '+PROB_UI.periodo+' dias…</p>';
+  setTimeout(()=>{ try{
+    const serie=probSerie(probDataAtual(),PROB_UI.periodo,{retornos:PROB_UI.retornos});
+    el.innerHTML=probPeriodoHTML()+probGraficoHTML(serie)+probHeatmapHTML(serie);
+  }catch(e){ console.error('série de dias:',e); el.innerHTML='<p class="pb-vazio">Não foi possível calcular a série.</p>'; } },30);
   probLigarEventos();
 }
 function probLigarEventos(){
@@ -320,16 +332,20 @@ function probLigarEventos(){
     if(e.target.closest&&e.target.closest('[data-probhoje]')){
       PROB_UI.data=hojeLocal();renderProb();return;}
     const per=e.target.closest&&e.target.closest('[data-probper]');
-    if(per){PROB_UI.periodo=+per.dataset.probper;renderProb();return;}
+    if(per){PROB_UI.periodo=+per.dataset.probper;probSerieMostrar();return;}
     const sel=e.target.closest&&e.target.closest('[data-probsel]');
     if(sel){PROB_UI.data=sel.dataset.probsel;
-      if(sel.dataset.probtema)PROB_UI.tema=+sel.dataset.probtema;
+      if(sel.dataset.probtema){PROB_UI.tema=+sel.dataset.probtema;PROB_UI.dob.porque=true;}
       renderProb();return;}
     const tm=e.target.closest&&e.target.closest('[data-probtema]');
     if(tm){const v=tm.dataset.probtema;
-      PROB_UI.tema=v?+v:null; renderProb(); return;}
+      PROB_UI.tema=v?+v:null; if(v)PROB_UI.dob.porque=true; renderProb();
+      if(v){const x=document.querySelector('[data-pbdob="porque"]'); if(x)x.scrollIntoView({block:'start'});} return;}
     if(e.target.closest&&e.target.closest('[data-probtz]')){probPedirFuso();return;}
   });
+  w.addEventListener('toggle',e=>{ const k=e.target.dataset&&e.target.dataset.pbdob; if(!k)return;
+    const era=PROB_UI.dob[k]; PROB_UI.dob[k]=e.target.open;
+    if(k==='dias'&&e.target.open&&!era)probSerieMostrar(); },true);
   w.addEventListener('change',e=>{
     if(e.target&&e.target.id==='pb-termos'){
       if(typeof termosDefinirSistema==='function')termosDefinirSistema(e.target.value);

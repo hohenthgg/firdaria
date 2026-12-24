@@ -232,7 +232,8 @@ const VAR = await pg.evaluate(()=>{
   let piorErro=0;
   ev.slice(0,6).forEach(e=>{
     let menor=Infinity;
-    for(let t=ini;t<=fim;t+=15*60000){
+    /* conferência de minuto em minuto: de 15 em 15 a própria amostra errava 0,07° na Lua */
+    for(let t=ini;t<=fim;t+=60000){
       const dv=Math.abs(adiff(tlon(e.tn,new Date(t)), NPTS.find(p=>p.k===e.target).lon)-e.aspect);
       if(dv<menor)menor=dv;
     }
@@ -255,7 +256,7 @@ const VAR = await pg.evaluate(()=>{
 });
 t('a Lua é amostrada com resolução fina', VAR.passoLua<=15, VAR.passoLua+' minutos');
 t('o menor orbe do dia confere com uma varredura independente',
-  VAR.piorErro<0.05, 'pior diferença '+VAR.piorErro+'°');
+  VAR.piorErro<0.02, 'pior diferença '+VAR.piorErro+'°');
 t('todos os picos caem dentro do dia local', VAR.dentroDoDia===VAR.n);
 t('aspectos exatos detectados caem dentro do dia local', VAR.exatosNoDia);
 t('aplicando e separando são distinguidos',
@@ -438,6 +439,8 @@ t('a segunda leitura do mesmo intervalo vem do cache',
 console.log('\n### interface');
 await pg.evaluate(()=>irPara('prob'));
 await pg.waitForTimeout(2500);
+/* o mapa de calor e a linha do dia ficam numa dobra: abre-se antes de conferir */
+await pg.evaluate(()=>document.querySelectorAll('#p-prob details:not([open])').forEach(d=>d.open=true)); await pg.waitForTimeout(900);
 const UI = await pg.evaluate(()=>{
   const b=document.getElementById('prob-body');
   return {
@@ -451,8 +454,8 @@ const UI = await pg.evaluate(()=>{
     ariaCel:[...document.querySelectorAll('.pb-cel')].every(c=>c.getAttribute('aria-label')),
     termos:!!document.querySelector('.pb-termos'),
     navDesktop:!!document.querySelector('#nav button[data-p="prob"]'),
-    navMobile:!!document.querySelector('#bnav button[data-p="prob"]'),
-    itensMobile:document.querySelectorAll('#bnav button').length,
+    navMobile:!!document.querySelector('.sheet [data-p="prob"]')&&!!document.querySelector('#bn-mais'),
+    itensMobile:document.querySelectorAll('#bnav button').length, folha:document.querySelectorAll('.sheet [data-p]').length,
     tiposAcessivel:!!document.querySelector('[data-p="tipos"]')
   };
 });
@@ -465,7 +468,8 @@ t('as células do mapa de calor são navegáveis e rotuladas', UI.ariaCel);
 t('a linha dos termos aparece', UI.termos);
 t('Probabilidades está na navegação de desktop e de telemóvel',
   UI.navDesktop && UI.navMobile);
-t('a barra inferior mantém seis itens', UI.itensMobile===6, UI.itensMobile+' itens');
+/* quatro abas e "Mais": seis nomes não cabiam sem encolher a letra */
+t('a barra inferior tem cinco itens, e "Mais" abre as outras seis', UI.itensMobile===5&&UI.folha===6, UI.itensMobile+' itens, '+UI.folha+' na folha');
 t('nenhuma aba foi removida — Tipologias continua acessível', UI.tiposAcessivel);
 
 /* clique num dia do mapa de calor abre os detalhes */
@@ -606,13 +610,14 @@ const HOJE = await pg.evaluate(()=>{
   irPara('hoje');
   const el=document.getElementById('hoje-body');
   const txt=el?el.textContent:'';
-  return {resumo:/Convergência de hoje/.test(txt),
+  /* Hoje abre pelo dia; o ano vem logo abaixo; os assuntos vão em ordem, sem índice */
+  return {resumo:/Assuntos de hoje/.test(txt)&&/O ano/.test(txt)&&!/índice|confiança/i.test(txt),
     botao:!!document.querySelector('[data-goto-tab="prob"]'),
     /* a explicação do trânsito deixou de sair vazia */
     explicacao:[...document.querySelectorAll('.hj-tt em')]
       .some(e=>e.textContent.trim().length>0)};
 });
-t('Hoje traz o resumo de convergência, sem duplicar a aba', HOJE.resumo);
+t('Hoje traz o dia, o ano e os assuntos em ordem, sem índice', HOJE.resumo);
 const HJF = await pg.evaluate(()=>{
   irPara('hoje');
   const li=[...document.querySelectorAll('.hj-pforma li')];
@@ -621,8 +626,7 @@ const HJF = await pg.evaluate(()=>{
     pcts:li.every(e=>/^\d+%$/.test((e.querySelector('em')||{}).textContent||''))};
 });
 t('Hoje mostra as formas mais plausíveis do dia', HJF.n>=2, HJF.n+' linhas');
-t('Hoje mostra a hipótese de base junto das formas', HJF.nada);
-t('cada forma em Hoje traz a sua percentagem', HJF.pcts);
+t('as percentagens ficam no gráfico de Probabilidades, e não em Hoje', !HJF.pcts&&await pg.evaluate(()=>{irPara('prob');const r=/\d+%/.test(document.getElementById('prob-body').textContent);irPara('hoje');return r;}));
 t('Hoje tem o atalho “Ver probabilidades”', HOJE.botao);
 t('a explicação do trânsito em Hoje deixou de sair vazia', HOJE.explicacao);
 

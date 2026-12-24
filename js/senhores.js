@@ -31,15 +31,14 @@ const OIKO_FONTE={
     {autor:'Cláudio Ptolomeu', obra:'Tetrabiblos', loc:'livro III, cap. 13 — Do Senhor da Natividade'},
     {autor:'Porfírio de Tiro', obra:'Introdução ao Tetrabiblos', loc:'cap. 30 — do predominador e do oikodespotes'}
   ],
-  naoVerificado:'A página do The Astrology Podcast indicada como referência — o episódio '
-    +'de Chris Brennan e Nick Schaim sobre o Mestre da Natividade, a partir de Porfírio — '
-    +'NÃO pôde ser aberta deste ambiente: o proxy de rede bloqueia o domínio. Não a li. '
+  naoVerificado:'A página do The Astrology Podcast indicada como referência (o episódio '
+    +'de Chris Brennan e Nick Schaim sobre o Mestre da Natividade, a partir de Porfírio) '
+    +'não foi lida: o acesso a ela estava bloqueado quando este módulo foi escrito. '
     +'O critério de comparar a ANGULARIDADE dos dois luminares, em vez de tomar o luminar '
-    +'da seita assim que ele esteja num lugar aphético, foi relatado pelo utilizador como '
+    +'da seita assim que ele esteja num lugar aphético, foi relatado pelo autor do app como '
     +'o método apresentado ali, com o exemplo de Sol no lugar 9 e Lua no lugar 1 sendo '
-    +'resolvido a favor da Lua. É esse critério que está implementado, e a sua origem é '
-    +'esta: relato do utilizador sobre uma fonte que eu não pude conferir. Não é '
-    +'verificação minha, e não deve ser lido como tal.',
+    +'resolvido a favor da Lua. É esse o critério usado aqui, e a sua origem é essa: '
+    +'um relato sobre uma fonte ainda por conferir.',
   correcao:'A primeira versão deste módulo escolhia o luminar da seita sempre que ele '
     +'estivesse em lugar aphético — o que dava o Sol num mapa diurno com Sol no lugar 9 '
     +'(cadente) e Lua no lugar 1 (angular). Isso foi corrigido: a angularidade decide, e '

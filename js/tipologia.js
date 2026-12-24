@@ -63,7 +63,7 @@ const ENN_INT={1:[7,4],2:[4,8],3:[6,9],4:[1,2],5:[8,7],6:[9,3],7:[5,1],8:[2,5],9
 function tipCalcHTML(Y,sys){
   if(sys!=='enn')return '';
   return '<details class="tpq"><summary>Como este tipo foi estimado pelo mapa</summary>'
-    +'<p class="tpq-n">Estimativa derivada do padrão global dos 48 eixos — nunca de '
+    +'<p class="tpq-n">Estimativa derivada do padrão global dos 48 eixos, nunca de '
     +'um signo ou planeta isolado. Não é diagnóstico psicométrico.</p>'
     +'<div class="tpq-r"><span>Composição do tipo '+Y.enn+'</span><b>apoio '+Y.ennScore+'%</b>'
     +'<p>Cada tipo soma dois grupos de eixos (por exemplo, o tipo 5 = Concentração '
@@ -73,54 +73,52 @@ function tipCalcHTML(Y,sys){
     +'<div class="tpq-r"><span>Eixos que mais sustentam</span><b>'
       +((Y.sust&&Y.sust.join(' · '))||'—')+'</b></div>'
     +'<div class="tpq-r"><span>MBTI e Sociônica</span><b>não saem daqui</b>'
-    +'<p>São inferidos noutro lugar, por comparação de estruturas completas, na aba '
-    +'de tipologias. Não há conversão destes eixos para letras nem para sociotipo.</p></div>'
+    +'<p>São inferidos à parte, por comparação de estruturas completas.'
+    +' Não há conversão destes eixos para letras nem para sociotipo.</p></div>'
     +'</details>';
 }
 const tipSec=(k,txt)=>'<div class="tps"><span>'+k+'</span><p>'+txt+'</p></div>';
 /* perfilMBTI e perfilSOC removidos: a apresentação desses dois
    sistemas passou para tip-ui.js, em seis seções. */
 function ennFiguraSVG(tipo,asa){
-  const W=190,C=W/2,R=76;
-  const pos=n=>{const a=(-90+(n%9)*40)*Math.PI/180;return [C+R*Math.cos(a),C+R*Math.sin(a)];};
-  let s='<svg viewBox="0 0 '+W+' '+W+'" class="enn-fig">';
-  s+='<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="none" stroke="rgba(246,249,255,0.279)"/>';
-  const liga=(a,b,st,w)=>{const [x1,y1]=pos(a),[x2,y2]=pos(b);
-    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+st+'" stroke-width="'+(w||1)+'"/>';};
-  [[9,3],[3,6],[6,9]].forEach(([a,b])=>liga(a,b,'rgba(246,249,255,0.217)'));
-  [[1,4],[4,2],[2,8],[8,5],[5,7],[7,1]].forEach(([a,b])=>liga(a,b,'rgba(246,249,255,0.217)'));
+  const W=420,C=W/2,R=158;
+  const pos=n=>{const a=(-90+(n%9)*40)*Math.PI/180;return [(C+R*Math.cos(a)).toFixed(1),(C+R*Math.sin(a)).toFixed(1)];};
+  let s='<svg viewBox="0 0 '+W+' '+W+'" class="enn-fig" role="img" aria-label="eneagrama com o tipo '+tipo+' aceso">'
+    +'<circle cx="'+C+'" cy="'+C+'" r="'+R+'" fill="none" stroke="rgba(239,229,208,.3)"/>';
+  const liga=(a,b,st,w,d)=>{const [x1,y1]=pos(a),[x2,y2]=pos(b);
+    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+st+'" stroke-width="'+(w||1)+'"'+(d?' stroke-dasharray="7 7"':'')+'/>';};
+  [[9,3],[3,6],[6,9],[1,4],[4,2],[2,8],[8,5],[5,7],[7,1]].forEach(([a,b])=>liga(a,b,'rgba(239,229,208,.16)'));
   const [gi,gd]=ENN_INT[tipo]||[];
-  if(gi)liga(tipo,gi,'rgba(240,207,142,1.0)',1.6);
-  if(gd)liga(tipo,gd,'rgba(238,145,132,0.93)',1.3);
-  for(let n=1;n<=9;n++){const [x,y]=pos(n);
-    const on=n===tipo, w=n===asa;
-    s+='<circle cx="'+x+'" cy="'+y+'" r="'+(on?11:8)+'" fill="'+(on?'rgba(201,143,90,.2)':'#0a0f1d')+'" '
-      +'stroke="'+(on?'rgba(201,143,90,.9)':w?'rgba(201,143,90,.5)':'rgba(246,249,255,0.388)')+'"/>'
-      +'<text x="'+x+'" y="'+(y+3.5)+'" text-anchor="middle" font-size="'+(on?11:9)+'" '
-      +'fill="'+(on?'#e6c07a':'rgba(246,249,255,0.93)')+'" font-family="IBM Plex Mono">'+n+'</text>';}
-  s+='</svg>';
-  return s;
+  if(gi)liga(tipo,gi,'#EFE5D0',2.4);
+  if(gd)liga(tipo,gd,'#F0705F',2.4,true);
+  for(let n=1;n<=9;n++){const [x,y]=pos(n), on=n===tipo, meio=n===asa||n===gi||n===gd;
+    s+='<circle cx="'+x+'" cy="'+y+'" r="'+(on?26:19)+'" fill="'+(on?'#D63A30':'#1B1714')+'" stroke="'+(on?'#D63A30':meio?'rgba(239,229,208,.7)':'rgba(239,229,208,.3)')+'"/>'
+      +'<text x="'+x+'" y="'+(+y+(on?8:6))+'" text-anchor="middle" font-size="'+(on?23:17)+'" font-weight="'+(on?600:400)+'" fill="'+(on?'#FBF5E6':'#CBBFA8')+'">'+n+'</text>';}
+  return s+'</svg>';
 }
+/* Uma frase, a figura e o resto em dobras. Antes o tipo aparecia em dois
+   cartões seguidos, dizendo a mesma coisa. */
 function perfilENN(Y){
   const t=Y.enn, E=ENN[t]; if(!E)return '';
   const adj=(a,b)=>Math.abs(a-b)===1||Math.abs(a-b)===8;
   const asa=adj(t,Y.ennAlt)?Y.ennAlt:null;
   const [gi,gd]=ENN_INT[t];
-  return '<div class="tp-drawer enn">'
-    +'<div class="tp-hero"><i class="tp-selo maya"></i><b>Tipo '+t+(asa?('w'+asa):'')+'</b>'
-    +'<em>'+ENN_NOME[t]+' · tipologia estimada a partir do mapa · alternativa: tipo '+Y.ennAlt+'</em></div>'
-    +tipSec('Em uma frase',E.frase)
-    +ennFiguraSVG(t,asa)
-    +'<p class="enn-leg">linha dourada: integração (→ '+gi+') · linha rubra: desintegração (→ '+gd+')'+(asa?(' · asa '+asa):'')+'</p>'
-    +tipSec('O que motiva o padrão',cap1(E.motivacao)+'. O medo básico é '+E.medo+'; o desejo básico, '+E.desejo+'.')
-    +tipSec('Para onde a atenção vai','A atenção se dirige, antes de qualquer escolha consciente, para '+E.atencao+'.')
-    +tipSec('Estratégia defensiva',cap1(E.defesa)+'.')
-    +tipSec('Paixão e virtude','A paixão (o vício emocional do tipo) é '+E.paixao+'. A virtude que o equilibra é a '+E.virtude+'.')
-    +tipSec('Em segurança (integração)','Sob segurança real, o tipo '+t+' toma emprestado o melhor do tipo '+gi+' — '+ENN[gi].frase.toLowerCase())
-    +tipSec('Sob estresse (desintegração)','Sob pressão prolongada, tende ao pior do tipo '+gd+' — atenção ao padrão: '+ENN[gd].paixao+'.')
-    +(asa?tipSec('Asa','A asa '+asa+' ('+ENN_NOME[asa]+') colore o tipo: '+ENN[asa].frase.toLowerCase()):tipSec('Asa','A evidência dos eixos não separa uma asa com clareza — nenhuma é afirmada.'))
-    +tipSec('O que costuma ser mal compreendido','O tipo não é o comportamento, é a motivação: dois tipos podem agir igual por razões opostas. O que define o '+t+' é '+E.motivacao+'.')
-    +tipCalcHTML(Y,'enn')+'</div>';
+  return '<div class="rs-top tq"><div>'
+      +'<p class="tp-lead">O seu mapa sugere o <em>tipo '+t+'</em>, o '+ENN_NOME[t]+'.</p>'
+      +'<p>'+E.frase+'</p>'
+      +'<p class="tq-som">O medo de fundo é '+E.medo+'. O desejo é '+E.desejo+'. Antes de qualquer escolha, a atenção vai para '+E.atencao+'.</p>'
+      +(asa?'<p class="tq-som">A asa '+asa+', '+ENN_NOME[asa]+', dá o tom: '+ENN[asa].frase.charAt(0).toLowerCase()+ENN[asa].frase.slice(1)+'</p>':'')
+      +'<p class="tq-conf2"><b>Em segundo lugar, o tipo '+Y.ennAlt+'.</b> É uma estimativa: quem confirma o tipo é você, observando por que faz o que faz.</p>'
+    +'</div><figure class="nt-roda">'+ennFiguraSVG(t,asa)
+      +'<figcaption>Linha cheia: em segurança, vai ao '+gi+'. Tracejada: sob pressão, vai ao '+gd+'.</figcaption></figure></div>'
+    +'<details class="dob"><summary>Em segurança e sob pressão</summary><div>'
+      +tipSec('Em segurança','O tipo '+t+' toma emprestado o melhor do tipo '+gi+': '+ENN[gi].frase.charAt(0).toLowerCase()+ENN[gi].frase.slice(1))
+      +tipSec('Sob pressão','Tende ao pior do tipo '+gd+': '+ENN[gd].paixao+'.')+'</div></details>'
+    +'<details class="dob"><summary>Defesa, paixão e virtude</summary><div>'
+      +tipSec('A defesa',cap1(E.defesa)+'.')
+      +tipSec('Paixão e virtude','A paixão (o vício emocional do tipo) é '+E.paixao+'. A virtude que a equilibra é a '+E.virtude+'.')
+      +tipSec('O que costuma ser mal compreendido','Dois tipos podem agir igual por razões opostas. O que define o '+t+' é a motivação: '+E.motivacao+'.')+'</div></details>'
+    +tipCalcHTML(Y,'enn').replace('<details class="tpq">','<details class="dob tpq">');
 }
 /* aberturas */
 function tipAbrir(sys){

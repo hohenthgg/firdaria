@@ -226,7 +226,12 @@ const IN_OP={sun:'liderar e dar direção',moon:'nutrir, adaptar e manter o ritm
 function relBetween(a,b){
   if(a===b)return {kind:'same',txt:'o mesmo planeta'};
   let asp=null; ['harm','tens','conj'].forEach(cls=>{if(HAS[a+'_'+b+'_'+cls])asp=cls;});
-  const rec=(NATAL.meta.receptions||[]).some(r=>r.includes(PT_GLYPH[a])&&r.includes(PT_GLYPH[b]));
+  /* recepção: a de domicílio e exaltação que a tábua já traz e também a mista
+     (um recebe por domicílio, o outro por exaltação), que o Mapa natal mostrava
+     e esta tela negava */
+  const mut=(()=>{try{const c=ctxNatal();return recepcaoMutua(a,b,c.pts,c.diurno);}catch(e){return null;}})();
+  const rec=(NATAL.meta.receptions||[]).some(r=>r.includes(PT_GLYPH[a])&&r.includes(PT_GLYPH[b]))||(mut&&mut.peso==='forte');
+  if(!asp&&rec)return {kind:'favoravel',txt:'recepção mútua: um hospeda o outro, mesmo sem aspecto entre eles',rec:mut||true};
   if(asp==='harm'||asp==='conj'||rec)
     return {kind:'favoravel',txt:'ligação natal favorável'+(asp==='conj'?' (conjunção)':asp==='harm'?' (aspecto harmônico)':'')+(rec?(asp?' e recepção':' (recepção)'):'')};
   if(asp==='tens')return {kind:'tenso',txt:'ligação por aspecto tenso'};

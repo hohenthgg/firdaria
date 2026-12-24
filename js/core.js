@@ -4,7 +4,10 @@
    ============================================================ */
 const DAY=864e5;
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-const fdate=d=>d.getUTCDate()+' '+MESES[d.getUTCMonth()]+' '+d.getUTCFullYear();
+/* a data é a do lugar do mapa: quem nasceu às 23h do dia 24 em São Paulo nasceu
+   no dia 24, ainda que em Greenwich já fosse 25 */
+const fdate=d=>{ const [a,m,x]=(typeof diaLocal==='function'?diaLocal(+d):d.toISOString().slice(0,10)).split('-');
+  return +x+' '+MESES[m-1]+' '+a; };
 
 /* ---------- idade ----------
    ageAt devolve idade fracionária em anos médios (serve a gráficos e
@@ -36,6 +39,12 @@ function idadeCivil(d){
   let a=d.getUTCFullYear()-n.getUTCFullYear();
   if(d.getTime()<anivEm(d.getUTCFullYear()))a--;
   return a;
+}
+/* o instante que representa uma idade. Idade inteira é o aniversário: em anos
+   médios, "24 anos" cai horas antes dele e devolve o regente do ano anterior
+   (acontecia em 20 de 60 anos na linha do tempo) */
+function instanteDaIdade(a){
+  return new Date(Number.isInteger(+a)?anivEm(new Date(BIRTH).getUTCFullYear()+(+a))+DAY/2:BIRTH+a*365.2425*DAY);
 }
 /* início e fim do ano de profecção que contém a data */
 function anoProfectado(d){
@@ -82,11 +91,13 @@ function rsYearOf(d){
    é medida por DURAÇÃO contínua, não pela virada de aniversário civil
    que rege a profecção; a diferença de convenção está declarada. */
 function firdAt(age){
-  let a=age;
+  let a=age>=75?age%75:age;                    /* aos 75 anos a série recomeça (Döşer, cap. 3) */
   for(const [k,nm,len] of FIRD){
     if(a<len){
-      const subs=FIRD.slice(0,7).map(f=>f[0]);
-      let si=subs.indexOf(k); if(si<0) si=0;
+      const subs=firdSete(), si=subs.indexOf(k);
+      if(si<0)                                 /* os nodos não têm subperíodos (Döşer, cap. 3) */
+        return {major:nm, majorKey:k, sub:'—', subKey:null, from:age-a, len, subStart:BIRTH+(age-a)*365.2425*DAY, subEnd:BIRTH+(age-a+len)*365.2425*DAY,
+          metodo:'firdária persa · período de nodo, sem subdivisão'};
       const part=len/7, idx=Math.min(6,Math.floor(a/part));
       const subKey=subs[(si+idx)%7];
       const subStart=BIRTH+(age-a+idx*part)*365.2425*DAY;
@@ -168,7 +179,7 @@ function hitsDeLongitudes(lons){
   hits.sort((a,b)=>a.orb-b.orb); return hits;
 }
 function transitHits(d){
-  if(!NATAL)return [];
+  if(!NATAL||!ceuPronto())return [];
   const lons={};
   TB.forEach(([bn,key])=>{lons[key]=tlon(bn,d);});
   return hitsDeLongitudes(lons);

@@ -89,26 +89,26 @@ function hojeProximosHTML(d,S){
     const dia=Math.round(+t/86400000);
     if(out.some(x=>x.rot===rot&&Math.round(x.t/86400000)===dia))return;   // sem repetir a mesma virada
     out.push({t:+t,rot,txt});};
-  if(S){
-    const W=(typeof tlWindows==='function')?tlWindows(S):null;
-    if(W){
-      add(W.prof.fim,'Profecção','o Ascendente avança um signo e muda o Senhor do Ano');
-      add(W.sub.fim,'Subfirdária','a fase do ciclo troca de regente');
-      add(W.fird.fim,'Firdária','o período maior se encerra');
-    }
-    if(S.rev&&S.rev.end)add(S.rev.end,'Revolução '+S.rev.label,'novo retorno ao grau natal');
+  if(S&&S.lord){
+    const W=tlWindows(S), J=juizoDoAno(d), p2=profAt(S.idade+1), quem=k=>NATAL.pts[k]?ltA(k):'';
+    const depois=t=>firdAt(ageAt(new Date(+t+DAY)));
+    add(W.prof.fim,'O ano passa '+ltA(p2.lordKey)+', casa '+p2.houseN,'profecção');
+    if(W.sub.fim){const n=depois(W.sub.fim); add(W.sub.fim,quem(n.subKey||n.majorKey)?'A fase passa '+quem(n.subKey||n.majorKey):'Começa um período de nodo','subfirdária');}
+    if(W.fird.fim){const n=depois(W.fird.fim); add(W.fird.fim,quem(n.majorKey)?'Os anos passam '+quem(n.majorKey):'Começa um período de nodo','firdária');}
+    /* o prazo que o juízo do ano dá também é uma data */
+    const D=J&&J.duro.find(x=>x.k==='saturn'&&x.tr&&x.tr.length);
+    if(D)D.tr.filter(x=>x.t>hoje).forEach((x,i,a)=>add(x.t,'Saturno aperta '+(J.A==='moon'||J.A==='venus'?'a sua ':'o seu ')+PT_NAME[J.A]+(i===a.length-1?', pela última vez':''),'trânsito exato'));
   }
-  /* retornos dos outros tipos, quando calculáveis */
   if(typeof revKinds==='function'&&typeof revolutionFor==='function'){
     revKinds().forEach(K=>{
-      try{const R=revolutionFor(K.id,d); if(R&&R.end)add(R.end,'Revolução '+K.label,'próximo retorno');}catch(e){}
+      try{const R=revolutionFor(K.id,d); if(R&&R.end)add(R.end,'Nova revolução '+K.label.toLowerCase(),cap1(ltPl(K.key))+' volta ao grau do nascimento');}catch(e){}
     });
   }
   /* eventos que a pessoa marcou */
   try{(typeof EVENTS!=='undefined'?EVENTS:[]).forEach(e=>{
-    const t=new Date(e.d).getTime(); add(t,'Evento marcado',e.txt);});}catch(e){}
+    const t=Date.parse(/^\d{4}-\d\d-\d\d$/.test(e.d)?e.d+'T12:00:00Z':e.d); add(t,'Evento marcado',esc(e.txt));});}catch(e){}
   out.sort((a,b)=>a.t-b.t);
-  const L=out.slice(0,6);
+  const L=out.slice(0,5);
   if(!L.length)return '<p class="hj-vaz">Nada agendado adiante a partir dos dados atuais.</p>';
   const dias=t=>{const n=Math.round((t-hoje)/DAY);
     return n<=0?'hoje':n===1?'amanhã':n<31?('em '+n+' dias'):n<365?('em '+Math.round(n/30)+' meses'):('em '+(n/365.25).toFixed(1)+' anos');};
@@ -117,73 +117,66 @@ function hojeProximosHTML(d,S){
     +'<span class="hj-pq">'+dias(x.t)+'</span></li>').join('')+'</ul>';
 }
 
-/* resumo curto da aba Probabilidades — três temas, índice, qualidade e
-   um atalho. Nada é recalculado aqui: chama o mesmo motor. */
-function hojeProbResumoHTML(){
+/* ---------- a tela ----------
+   Primeira dobra: a frase do ano, a roda com o caminho aceso e quem
+   conduz agora. Tudo o que é cálculo continua aqui, dobrado. */
+function hojeCabecalho(d,idade){
+  const dia=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return '<p class="hj-data">'+cap1(dia)+'<span>'+(idade!=null?idade+(idade===1?' ano':' anos'):'')+'</span></p>';
+}
+/* a primeira dobra: o que acontece hoje com quem conduz o ano, e logo abaixo
+   o juízo do ano numa linha. As três abas de previsão usam o mesmo juízo */
+function hojeAnoHTML(S,d){
+  const J=juizoDoAno(d); if(!J)return '';
+  const D=juizoDoDia(d), H=juizoDiaHTML(D), A=J.A, M=ltMora(A);
+  const roda=rodaSVG({asc:NATAL.asc,mc:NATAL.mc,cusps:NATAL.cusps,pts:NATAL.pts,sel:A,regidas:[J.casa],mora:M.vale,fecha:M.geo!==M.vale?M.geo:0,
+    titulo:'mapa natal com a casa do ano acesa'});
+  const quem=ltConduz(S).map(x=>'<li><button class="hj-q" data-nx-ir="'+x.k+'"><i>'+PT_GLYPH[x.k]+'\uFE0E</i>'
+    +'<span><b>'+PT_NAME[x.k]+'</b> <em>'+x.nome.toLowerCase()+' ('+x.quando+')</em><small>'+cap1(x.txt)+'</small></span></button></li>').join('');
+  /* dia com contato: abre o dia, com o ano logo abaixo. Sem contato, abre o ano */
+  const ano=juizoFraseHTML(J,d), ler='<button class="lk" data-ano-ir>Ler o juízo do ano</button>';
+  return '<section class="hj-ano"><div class="hj-frase">'+(H.t?'<h2>'+H.t+'</h2><p>'+H.p+'</p>'
+      +(H.mais.length?'<ul class="hj-mais">'+H.mais.map(m=>'<li><i>'+m.h+'</i>'+m.txt+'</li>').join('')+'</ul>':'')
+      +'<div class="hj-doano"><h3>O ano</h3><p>'+ano+'</p>'+ler+'</div>':'<h2>'+ano+'</h2><p>'+H.p+'</p>'+ler)+'</div>'
+    +'<figure class="hj-roda" data-goto-tab="natal">'+roda
+      +'<figcaption>Casa '+J.casa+': o assunto do ano. '+cap1(ltPl(A))+', regente dela, '+M.txt+'.</figcaption></figure>'
+    +'<div class="hj-quem"><h3>Quem conduz agora</h3><ul>'+quem+'</ul></div></section>';
+}
+/* os três temas mais ativos do dia e as formas mais plausíveis: a mesma
+   conta da aba Probabilidades, com a hipótese de base sempre à vista */
+function hojeAtivosHTML(){
   if(typeof dailyActivation!=='function')return '';
-  let R=null;
-  try{ R=dailyActivation(hojeLocal(),{}); }catch(e){ return ''; }
+  let R=null; try{R=dailyActivation(hojeLocal(),{});}catch(e){return '';}
   if(!R||R.semMapa)return '';
-  const top=R.temas.filter(t=>t.bruto>0).slice(0,3);
-  if(!top.length)return '<p class="hj-vaz">Nenhum tema ativado hoje.</p>';
-  const gl=(typeof PROB_QGLIFO!=='undefined')?PROB_QGLIFO:{};
-  /* as duas formas mais plausíveis, com a hipótese de base sempre à vista:
-     é a diferença entre saber QUE ASSUNTO está ativado e imaginar SOB QUE
-     FORMA ele poderia aparecer */
+  const top=R.temas.filter(t=>t.bruto>0).slice(0,3), tec=modoTecnico();
+  if(!top.length)return '<p class="hj-vaz">Nenhum tema se destaca hoje.</p>';
   let formas='';
-  try{
-    if(typeof manifRanking==='function'){
-      const M=manifRanking(R,{limite:6});
-      const duas=M.barras.filter(b=>b.tipo!=='nada').slice(0,2);
-      const nada=M.nada;
-      if(duas.length)formas='<ul class="hj-pforma">'
-        +duas.map(b=>'<li><em>'+b.share.toFixed(0)+'%</em>'+b.texto+'</li>').join('')
-        +(nada?('<li class="hj-pnada"><em>'+nada.share.toFixed(0)+'%</em>'
-          +nada.texto+'</li>'):'')
-        +'</ul>';
-    }
+  try{ const M=manifRanking(R,{limite:9});
+    const li=(x,c)=>'<li'+(c?' class="'+c+'"':'')+'>'+(tec?'<em>'+x.share.toFixed(0)+'%</em>':'')+x.texto+'</li>';
+    formas='<h4>Como pode aparecer</h4><ul class="hj-pforma'+(tec?'':' s')+'">'
+      +M.barras.filter(x=>x.tipo!=='nada').slice(0,3).map(x=>li(x)).join('')
+      +(tec&&M.nada?li(M.nada,'hj-pnada'):'')+'</ul>';
   }catch(e){ console.error('formas possíveis em Hoje:',e); }
-  return '<div class="hj-prob">'
-    +'<ul class="hj-pt3">'+top.map(t=>'<li><b>'+t.rotulo+'</b>'
-      +'<span>casa '+t.casa+'</span><i>'+t.indice+'</i></li>').join('')+'</ul>'
-    +formas
-    +'<div class="hj-pmeta">'
-      +'<span>índice <b>'+R.indice+'</b></span>'
-      +'<span>qualidade <b>'+(gl[R.qualidade.rotulo]||'')+' '+R.qualidade.rotulo+'</b></span>'
-      +'<span>confiança <b>'+R.confianca.rotulo+'</b></span>'
-      +'<button class="hj-a" data-goto-tab="prob">Ver probabilidades</button>'
-    +'</div>'
-    +'<p class="hj-pav">'+PROB_AVISO+'</p></div>';
+  return '<ul class="hj-at">'+top.map(t=>'<li><div><b>'+t.rotulo+'</b><span>casa '+t.casa+'</span>'+(tec?'<i>'+t.indice+'</i>':'')+'</div>'
+      +(tec?'<u style="--v:'+Math.max(2,Math.min(100,t.indice))+'%"></u>':'')+'</li>').join('')+'</ul>'
+    +(tec?'<p class="hj-nota">Convergência de hoje, de 0 a 100: o peso somado das técnicas sobre cada tema. Não é chance de acontecer.</p>'
+      :'<p class="hj-nota">Do mais tocado ao menos tocado hoje.</p>')
+    +formas+'<button class="lk" data-goto-tab="prob">Ver todas as probabilidades</button>';
 }
 function renderHoje(){
   const el=$('hoje-body'); if(!el)return;
   if(typeof NATAL==='undefined'||!NATAL){el.innerHTML=emptyState();return;}
   const d=new Date(), S=(typeof tempoState==='function')?tempoState(d):null;
-  /* idade CIVIL — a mesma que decide a profecção. Com anos médios, o
-     cabeçalho podia dizer 22 enquanto o card mostrava a casa dos 23. */
+  /* idade CIVIL — a mesma que decide a profecção */
   const idade=(typeof idadeCivil==='function')?idadeCivil(d)
             : (typeof ageAt==='function'?Math.floor(ageAt(d)):null);
-  el.innerHTML=
-     '<div class="hj-top"><div><span class="hj-k">hoje</span>'
-      +'<h3>'+fdate(d)+'</h3>'
-      +'<em>'+((NATAL.meta&&NATAL.meta.name)?NATAL.meta.name+' · ':'')
-      +(idade!=null?idade+' anos · ':'')+'mapa '+NATAL.sect+'</em></div>'
-      +'<div class="hj-atalhos">'
-        +'<button class="hj-a" data-goto-tab="tempo">Linha do tempo</button>'
-        +'<button class="hj-a" data-goto-tab="natal">Mapa natal</button>'
-        +'<button class="hj-a" data-goto-tab="rs">Revoluções</button>'
-      +'</div></div>'
-    +'<section class="hj-s"><h4>Quem conduz o seu mapa '
-      +'<i>senhores natais — não mudam com a data</i></h4>'
-      +((typeof senhoresHTML==='function')?senhoresHTML(d):'')+'</section>'
-    +'<section class="hj-s"><h4>Convergência de hoje '
-      +'<i>resumo — a leitura completa fica na aba Probabilidades</i></h4>'
-      +hojeProbResumoHTML()+'</section>'
-    +'<section class="hj-s"><h4>Ciclos vigentes</h4>'+hojeCiclosHTML(S)+'</section>'
+  el.innerHTML=hojeCabecalho(d,idade)+hojeAnoHTML(S,d)
     +'<div class="hj-2">'
-      +'<section class="hj-s"><h4>Principais trânsitos de hoje '
-        +'<i>ordenados pela repetição entre técnicas, não por probabilidade</i></h4>'
-        +hojeTransitosHTML(d)+'</section>'
-      +'<section class="hj-s"><h4>Próximos acontecimentos</h4>'+hojeProximosHTML(d,S)+'</section>'
-    +'</div>';
+      +'<section class="hj-s"><h3>Assuntos de hoje</h3>'+hojeAtivosHTML()+'</section>'
+      +'<section class="hj-s"><h3>Próximas datas</h3>'+hojeProximosHTML(d,S)+'</section>'
+    +'</div>'
+    +'<details class="dob"><summary>Trânsitos de hoje, com entrada, exato e saída</summary>'+hojeTransitosHTML(d)+'</details>'
+    +'<details class="dob"><summary>Os quatro ciclos vigentes, em detalhe</summary>'+hojeCiclosHTML(S)+'</details>'
+    +'<details class="dob"><summary>Senhores natais: Oikodespotes e Daimon, com o cálculo</summary>'
+      +((typeof senhoresHTML==='function')?senhoresHTML(d):'')+'</details>';
 }

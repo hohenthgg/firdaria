@@ -362,15 +362,36 @@ function natalLegendaHTML(N){
     +'<p class="nl-sub">Abaixo, as camadas de profundidade e as fontes na íntegra trazem o texto '
     +'completo de cada autor; a estrutura natal mostra o cálculo que sustenta a leitura.</p></div>';
 }
+/* a cadeia em cinco elos, do planeta ao resultado */
+function natalElosHTML(N){
+  const k=N.k, elo=(ico,rot,txt,cl)=>'<li class="'+(cl||'')+'"><i>'+ico+'</i><div><b>'+rot+'</b>'+(txt?'<span>'+txt+'</span>':'')+'</div></li>';
+  const R=N.rege, g=(PT_GLYPH[k]||'')+'\uFE0E';
+  return '<ol class="elos">'
+    +elo('<b class="gl">'+g+'</b>',PT_NAME[k],cap1(N.nat.n))
+    +(R.length?elo(R.join('<s> </s>'),'rege a '+R.map(h=>h+'ª').join(' e a '),R.map(h=>'<em>'+h+'ª</em> '+LT_CURTO[h]).join('<br>'),'rg')
+              :elo('–','não rege casa','fala só da casa onde está','rg'))
+    +(N.liminar&&N.liminar!==N.casa?elo(N.liminar+'<s>›</s>'+N.casa,'está no fim da '+N.liminar+'ª e já conta para a '+N.casa+'ª',cap1(LT_CURTO[N.casa]),'mr'):elo(N.casa,'mora na '+N.casa+'ª',cap1(LT_CURTO[N.casa]),'mr'))
+    +elo('<b class="gl">'+sgGlyph(N.s)+'</b>','em '+SIGNS[N.s],cap1(PL_MODO_EL[SIGN_ELEM[N.s]].split(',')[0]))
+    +'</ol>';
+}
 function natalPainelHTML(k){
   const N=natalNucleo(k); if(!N)return '<p class="note">ponto não encontrado.</p>';
-  return '<article class="npan nl">'
-    +natalCadeiaHTML(N)
-    +'<div class="nl-grid">'+natalSimplesHTML(N)+natalCamadasHTML(N)+natalLegendaHTML(N)+'</div>'
-    +natalFontesHTML(N)
-    +'<button class="npan-x" data-nxdet="'+k+'">Estrutura natal <i>'+(NX_DET===k?'⌄':'›')+'</i></button>'
-    +(NX_DET===k?natalEstruturaHTML(N):'')
-    +'</article>';
+  const C=ltCadeia(k), J=ltPesa(k), li=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  const roda=rodaSVG({asc:NATAL.asc,mc:NATAL.mc,cusps:NATAL.cusps,pts:NATAL.pts,sel:k,regidas:N.rege,mora:N.casa,fecha:N.liminar&&N.liminar!==N.casa?N.liminar:0,titulo:'mapa natal, '+PT_NAME[k]+' em destaque'});
+  const dupla=N.liminar&&N.liminar!==N.casa;
+  return '<article class="nt">'
+    +'<figure class="nt-roda">'+roda+'<figcaption><span class="lgi"><span class="lg rege"></span>'+(N.rege.length>1?'casas que rege':'casa que rege')+'</span><span class="lgi"><span class="lg mora"></span>casa onde '+(dupla?'já age</span><span class="lgi"><span class="lg fecha"></span>casa que fecha':'mora')+'</span></figcaption></figure>'
+    +'<div class="nt-l">'
+      +'<h3>'+PT_NAME[k]+' em '+SIGNS[N.s]+', <em>'+(dupla?'entre as casas '+N.liminar+' e '+N.casa:'na casa '+N.casa)+'</em></h3>'
+      +natalElosHTML(N)
+      +'<p class="nt-c">'+C.antes+'</p><p class="nt-logo">'+C.logo+'</p>'
+      +'<div class="nt-j'+(J.pesa.length&&J.ajuda.length?'':' um')+'">'+(J.pesa.length?'<div><h4>O que pesa</h4>'+li(J.pesa)+'</div>':'')
+        +(J.ajuda.length?'<div><h4>'+(J.pesa.length?'O que atenua':'O que sustenta')+'</h4>'+li(J.ajuda)+'</div>':'')+'</div>'
+      +'<p class="nt-v">'+J.txt+'</p>'
+    +'</div></article>'
+    +'<details class="dob"><summary>Quando rende, quando falha e exemplos concretos</summary>'+natalCamadasHTML(N)+'</details>'
+    +'<details class="dob"><summary>'+PT_NAME[k]+' em '+SIGNS[N.s]+' e na casa '+N.casa+', nos autores (texto integral)</summary>'+natalFontesHTML(N)+'</details>'
+    +'<details class="dob"'+(NX_DET===k?' open':'')+'><summary>Estrutura natal: dignidades, recepções e aspectos</summary>'+natalEstruturaHTML(N)+'</details>';
 }
 /* ---------- nível 2 · a estrutura, auditável ---------- */
 function natalEstruturaHTML(N){
@@ -434,16 +455,22 @@ function renderNatalTab(){
   const chips=$('nx-chips'), pan=$('nx-panel');
   if(!chips||!pan)return;
   if(typeof NATAL==='undefined'||!NATAL){chips.innerHTML='';pan.innerHTML=emptyState();return;}
-  if(!NX_SEL)NX_SEL=Object.keys(PT_NAME)[0];
+  /* abre pelo luminar do turno: a Lua à noite, o Sol de dia */
+  if(!NX_SEL)NX_SEL=NATAL.sect==='noturno'?'moon':'sun';
   chips.innerHTML=natalChipsHTML();
-  try{pan.innerHTML=natalPainelHTML(NX_SEL)+natalEixoHTML();}
+  try{const ex=natalEixoHTML(); pan.innerHTML=natalPainelHTML(NX_SEL)+(ex?'<details class="dob"><summary>Ascendente, Meio do Céu e nodos</summary>'+ex+'</details>':'');}
   catch(e){console.error('natal painel',e);pan.innerHTML='<p class="note">não foi possível montar a leitura.</p>';}
 }
 function bindNatal(){
   const w=$('p-natal'); if(!w)return;
+  /* na roda, Enter e Espaço valem como toque */
+  w.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ')return;
+    const g=e.target.closest&&e.target.closest('[data-rp]'); if(!g)return;
+    e.preventDefault(); const k=g.dataset.rp; NX_SEL=k; NX_DET=null; renderNatalTab();
+    const n=w.querySelector('[data-rp="'+k+'"]'); if(n&&n.focus)n.focus(); });
   w.addEventListener('click',e=>{
-    const c=e.target.closest&&e.target.closest('[data-nx]');
-    if(c){NX_SEL=c.dataset.nx;NX_DET=null;renderNatalTab();
+    const c=e.target.closest&&e.target.closest('[data-nx],[data-rp]');
+    if(c){NX_SEL=c.dataset.nx||c.dataset.rp;NX_DET=null;renderNatalTab();
       const p=$('nx-panel'); if(p&&document.body.classList.contains('is-mobile'))
         p.scrollIntoView({behavior:'smooth',block:'nearest'});
       return;}

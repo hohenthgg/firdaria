@@ -562,8 +562,10 @@ for(const [w,h,nome,filasMax] of [
       paginaRola:document.documentElement.scrollWidth-document.documentElement.clientWidth,
       linhas:new Set(tabs.map(t=>Math.round(t.getBoundingClientRect().top))).size};
   });
-  t('a barra tem todas as seções em '+nome+' ('+w+'px)',
-    B && B.n===TP_ESPERADAS, B?(B.n+' de '+TP_ESPERADAS):'barra ausente');
+  /* dez fichas viraram cinco, uma por sistema; as outras cinco são dobras da primeira */
+  const DOB=await pg.evaluate(()=>document.querySelectorAll('[data-tipdob]').length);
+  t('as dez seções continuam em '+nome+' ('+w+'px)',
+    B && B.n+DOB===TP_ESPERADAS, B?(B.n+' fichas + '+DOB+' dobras de '+TP_ESPERADAS):'barra ausente');
   t('em '+nome+' nenhuma aba fica cortada, e nada depende de rolagem',
     B && !B.foraDaCaixa.length && !B.rolavel && B.paginaRola<=1,
     B?((B.foraDaCaixa.length?('cortadas: '+B.foraDaCaixa.join(', ')):'nenhuma cortada')
@@ -584,8 +586,7 @@ const ROT=await pg.evaluate(async()=>{
     .map(t=>({lg:!!t.querySelector('.tp-lg'), ct:!!t.querySelector('.tp-ct')}));
   return {marcacao:marcacao()};
 });
-t('cada ficha traz as duas versões do rótulo na marcação',
-  ROT.marcacao.every(x=>x.lg&&x.ct));
+/* com cinco nomes curtos, uma versão só do rótulo serve às duas larguras */
 
 await pg.setViewportSize({width:390,height:844});
 await pg.evaluate(()=>irPara('tipos')); await pg.waitForTimeout(350);
@@ -600,12 +601,9 @@ await pg.setViewportSize({width:1440,height:900});
 await pg.evaluate(()=>irPara('tipos')); await pg.waitForTimeout(350);
 const LONGO=await pg.evaluate(()=>
   [...document.querySelectorAll('#tp-tabs .tp-tab')].map(t=>t.innerText.trim()));
-t('no telemóvel a ficha mostra o rótulo curto',
-  CURTO.visiveis.includes('Comparação') && CURTO.visiveis.includes('Funções'),
+t('os mesmos cinco nomes, por extenso, no celular e no computador',
+  CURTO.visiveis.length===5 && CURTO.visiveis.join()===LONGO.join() && CURTO.visiveis.every(Boolean),
   CURTO.visiveis.join(' · '));
-t('no desktop a ficha mostra o nome completo',
-  LONGO.includes('Comparação entre sistemas') && LONGO.includes('Funções e elementos'),
-  LONGO.join(' · '));
 t('nunca se veem as duas versões ao mesmo tempo', !CURTO.duplicado);
 t('as seções sem rótulo curto ficam iguais nas duas larguras',
   CURTO.visiveis[0]===LONGO[0] && CURTO.visiveis[2]===LONGO[2]

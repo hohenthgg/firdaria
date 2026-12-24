@@ -591,11 +591,12 @@ const DUP = await pg.evaluate(async()=>{
        senão clica-se num nó já destacado do DOM e lê-se sempre o mesmo */
     document.querySelector('[data-nx="'+k+'"]').click();
     await new Promise(r=>setTimeout(r,200));
-    const st=document.querySelector('.nl-row .nl-st.c2');
+    /* a cadeia passou a ser uma lista de quatro elos: o segundo é o da regência */
+    const st=document.querySelector('#p-natal .elos .rg');
     out.push({k, nome:PT_NAME[k],
       regidas:ruledHouses(k),
       rotulo:st?st.querySelector('b').textContent.trim():'',
-      corpo:st?st.querySelector('p').textContent:''});
+      corpo:st?(q=>{q.querySelectorAll('b').forEach(x=>x.remove());return q.innerHTML.replace(/<[^>]+>/g,' ');})(st.cloneNode(true)):''});
   }
   return out;
 });
@@ -622,7 +623,7 @@ t('os outros cinco planetas regem duas casas neste mapa',
 /* cada casa aparece com o SEU tema, e não numa lista fundida em que não
    se sabe qual assunto pertence a qual casa */
 const semTema=outros.filter(x=>
-  !x.regidas.every(h=>new RegExp(h+'ª\\s*—').test(x.corpo)));
+  !x.regidas.every(h=>new RegExp('(^|\\D)'+h+'ª\\s+[a-zà-ú]{3}').test(x.corpo)));
 t('cada casa regida vem com o seu próprio tema, separadamente',
   semTema.length===0,
   semTema.length?semTema.map(x=>x.nome).join(', ')

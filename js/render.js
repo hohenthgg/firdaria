@@ -5,10 +5,9 @@ function emptyState(){return '<div class="card"><div class="kicker">sem mapa car
    ============================================================ */
 
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/</g,'&lt;');
 let CURSOR=new Date();            // cursor temporal global
-const EVENTS=JSON.parse(localStorage.getItem('ag_events')||'[]'); // eventos pessoais
-const EVAL=JSON.parse(localStorage.getItem('ag_eval')||'{}');     // avaliações retrospectivas
+const EVENTS=guardaLer('ag_events',[],Array.isArray).filter(e=>e&&e.d); // eventos pessoais
+const EVAL=guardaLer('ag_eval',{},v=>typeof v==='object');          // avaliações retrospectivas
 
 
 /* ================= MAPA NATAL + camadas + promessas ================= */
@@ -31,46 +30,48 @@ document.addEventListener('click',e=>{
   if(card){TP_LAYER=(TP_LAYER===card.dataset.layer)?null:card.dataset.layer;syncTempo();
     const det=document.getElementById('tempo-detail');if(det&&TP_LAYER)det.scrollIntoView({behavior:'smooth',block:'nearest'});}
 });
+const fdAnos=f=>{const y=a=>new Date(BIRTH+a*365.2425*DAY).getUTCFullYear(); return 'de '+y(f.from)+' a '+y(f.from+f.len);};
 function tempoDetailHTML(layer,d){
   const S=tempoState(d); if(!S)return '';
   const mk=S.mk, sk=S.sk, p=S.p, R=S.rev;
   const sec=(k,v)=>'<div class="td-sec"><span class="td-k">'+k+'</span><span class="td-v">'+v+'</span></div>';
   // as três distinções, sempre separadas
   const tri=k=>{const q=qualidade(k), pp=NATAL.pts[k];
-    return sec('Assuntos que administra',ruledHouses(k).map(h=>h+'ª — '+HOUSE_THEME[h]).join('<br>')||'—')
-      +sec('Campo natal onde executa',pp?(pp.h+'ª — '+HOUSE_THEME[pp.h]+(pp.hBack?(' · fundo na '+pp.hBack+'ª (regra dos 5°)'):'')):'—')
-      +sec('Qualidade da entrega',q.txt+' · '+({boa:'tende a entregar',condicional:'entrega conforme os apoios',travada:'exige mais esforço e tempo'}[q.nivel]||'—'));};
+    const cs=h=>'Casa '+h+': '+HOUSE_THEME[h]+'.', N=PT_NAME[k];
+    return sec('O que '+ltPl(k)+' rege no seu mapa',ruledHouses(k).map(cs).join('<br>')||'—')
+      +sec('Onde está',pp?cs(pp.h)+(pp.hBack?' Está no fim da '+pp.hBack+' e já conta para a '+pp.h+' (regra dos 5°).':''):'—')
+      +sec('Em que condição',cap1({boa:'tende a entregar o que promete',condicional:'entrega conforme os apoios que recebe',travada:'tende a pedir mais esforço e mais tempo'}[q.nivel]||'sem avaliação')
+        +(q.txt&&q.txt!=='—'?' ('+q.txt.replace(/(?:debilitado|dignificado) \((.*?)\)(?= · |$)/,'$1').replace(/ · /g,', ').replace(/ — /g,', ').replace(/(recebido por [^,]+), recebido$/,'$1').replace(/[☉☽☿♀♂♃♄]/g,g=>PT_NAME[Object.keys(PT_GLYPH).find(x=>PT_GLYPH[x]===g)]||g).replace(/por Lua/,'pela Lua').replace(/por Sol/,'pelo Sol').replace(/de Lua/,'da Lua').replace(/de Sol/,'do Sol')+')':'')+'.');};
   let head,sub,body,tags;
   if(layer==='firdaria'&&PT_NAME[mk]){
-    head=PT_NAME[mk]+' — Firdária maior'; sub='agenda ampla do ciclo'; tags=['firdaria','senhor-do-tempo'];
-    body=sec('Assunto dominante',cap1(casasTag(S.rulesMk))+' — tende a permanecer em primeiro plano durante o período.')+tri(mk);
+    head='Firdária de '+PT_NAME[mk]; sub='A fase grande: '+fdAnos(S.f)+'.'; tags=['firdaria','senhor-do-tempo'];
+    body=sec('O assunto da fase',cap1(casasTag(S.rulesMk))+'. Tende a ficar em primeiro plano até o fim da fase.')+tri(mk);
   } else if(layer==='sub'){
-    if(!sk){head=(PT_NAME[mk]||S.f.major)+' — Subfirdária';sub='a fase repete o regente do ciclo';tags=['firdaria','sub'];
-      body=sec('Fase','O mesmo assunto, em estado concentrado.');}
-    else{head=PT_NAME[sk]+' — Subfirdária';sub='fase e assuntos secundários';tags=['firdaria','sub','aspecto'];
+    if(!sk){head='Subfirdária de '+(PT_NAME[mk]||S.f.major);sub='A fase curta repete o regente da fase grande.';tags=['firdaria','sub'];
+      body=sec('O assunto da fase','O mesmo da fase grande, concentrado.');}
+    else{head='Subfirdária de '+PT_NAME[sk];sub='A fase curta, dentro da grande.';tags=['firdaria','sub','aspecto'];
       const rel=relBetween(mk,sk);
-      body=sec('Assunto secundário',cap1(casasTag(S.rulesSk))+' — entra em segundo plano, de modo mais imediato.')
-        +sec('Relação com o regente do ciclo',rel.txt+'.')+tri(sk);}
+      body=sec('O assunto da fase',cap1(casasTag(S.rulesSk))+'. Vem em segundo plano, e mais depressa.')
+        +sec('Com o regente da fase grande',cap1(rel.txt.replace(/ — /g,', '))+'.')+tri(sk);}
   } else if(layer==='profeccao'){
-    head='Casa '+p.houseN+' — Profecção do ano'; sub='matéria prioritária · Senhor '+PT_NAME[p.lordKey]; tags=['profeccao','senhor-do-ano'];
-    body=sec('Matéria do ano',cap1(casaTag(p.houseN))+' ('+ordinal(p.houseN)+' em '+(p.sign||'')+') — '+HOUSE_THEME[p.houseN]+'.')
-      +sec('Administrador do ano',PT_NAME[p.lordKey]+' rege o signo profectado e conduz esses assuntos.')
+    head='Profecção: casa '+p.houseN; sub=(p.sign||'')+' é signo '+ltDe(p.lordKey)+': o ano é '+(p.lordKey==='moon'||p.lordKey==='venus'?'dela':'dele')+'.'; tags=['profeccao','senhor-do-ano'];
+    body=sec('Do que o ano trata',cap1(HOUSE_THEME[p.houseN])+'.')
       +tri(p.lordKey);
   } else if(layer==='revolucao'){
     if(!R)return '<div class="tdcard"><button class="td-close" data-tpclose>✕</button><div class="td-h">Revolução</div>'
       +'<div class="td-sub">indisponível</div><div class="td-sec"><span class="td-v">Importe o mapa pelo link para calcular as revoluções.</span></div></div>';
-    head='Revolução '+R.label; sub='ambiente atual de manifestação'; tags=['revolucao','ascendente','dois-tempos'];
-    body=sec('Validade',fdate(R.start)+(R.end?(' → '+fdate(R.end)):''))
-      +sec('Ambiente',cap1(casaTag(R.ascNatalHouse))+' — o Ascendente da revolução cai na '+ordinal(R.ascNatalHouse)+' natal.')
-      +sec('Regente do Ascendente',PT_NAME[R.ascRuler]+(R.ascRulerRevHouse?(' · casa '+R.ascRulerRevHouse+' da revolução'):''))
-      +sec('Foco do retorno',cap1(R.K.foco)+'.')
-      +sec('Aspectos natais repetidos',R.repeats.slice(0,3).map(r=>PT_NAME[r.a]+' '+r.gl+' '+PT_NAME[r.b]).join(' · ')||'nenhum');
+    head='Revolução '+R.label; sub='Onde o ano acontece.'; tags=['revolucao','ascendente','dois-tempos'];
+    body=sec('Vale',R.end?'De '+fdate(R.start)+' a '+fdate(R.end)+'.':'Desde '+fdate(R.start)+'.')
+      +sec('O palco',cap1(casaTag(R.ascNatalHouse))+': o Ascendente da revolução cai na sua casa '+R.ascNatalHouse+'.')
+      +sec('Regente do Ascendente',PT_NAME[R.ascRuler]+(R.ascRulerRevHouse?(', na casa '+R.ascRulerRevHouse+' da revolução'):'')+'.')
+      +sec('O que este retorno mostra',cap1(R.K.foco)+'.')
+      +sec('O que se repete do natal',R.repeats.slice(0,3).map(r=>PT_NAME[r.a]+' '+r.gl+' '+PT_NAME[r.b]).join(', ')||'Nenhum aspecto.');
   } else return '';
   // promessas ligadas à camada
   const relK=layer==='profeccao'?p.lordKey:layer==='sub'?sk:layer==='revolucao'?(R&&R.ascRuler):mk;
   const proms=(typeof PROMESSAS!=='undefined'?PROMESSAS:[]).filter(pr=>relK&&pr.pl===relK).slice(0,3);
-  if(proms.length)body+=sec('Promessas natais relacionadas',
-    proms.map(pr=>pr.t+' — '+promiseState(pr,d,S).estado).join('<br>'));
+  if(proms.length)body+=sec('O que o mapa natal promete aqui',
+    proms.map(pr=>pr.t+' ('+({ativada:'em curso agora','disponível':'pode andar neste período',latente:'à espera'}[promiseState(pr,d,S).estado]||'')+')').join('<br>'));
   if(typeof fundamentoHTML==='function')body+=fundamentoHTML(tags);
   return '<div class="tdcard"><button class="td-close" data-tpclose>✕</button><div class="td-h">'+head+'</div><div class="td-sub">'+sub+'</div>'+body+'</div>';
 }
@@ -143,13 +144,13 @@ function renderLedger(){
   const promYears=[];
   FIRD.forEach(([k,nm,len])=>{
     const a0=ageStart,a1=ageStart+len;ageStart=a1;
-    const isNow=nowAge>=a0&&nowAge<a1;
+    const isNow=nowAge>=a0&&nowAge<a1, mA=MESES[+String(STATE.natal.birth).slice(5,7)-1];
     let cards='';
     for(let a=Math.floor(a0);a<a1;a++){
       const by0=new Date(BIRTH).getUTCFullYear();const y1=by0+a,p=profAt(a),f=firdAt(a+0.05),rs=RS_DATA[y1];
       cards+='<div class="yr'+(Math.floor(nowAge)===a?' now':'')+(rs?' hasrs':'')+(promYears.includes(y1)?' promo':'')+'" data-age="'+a+'">'
-        +'<div class="top"><span class="age">'+a+' anos</span><span class="span">ago '+y1+' → ago '+(y1+1)+' <span class="chev">▾</span></span></div>'
-        +'<div class="row"><b>Casa '+p.houseN+' · '+p.sign+'</b> · Senhor: <b>'+PT_NAME[p.lordKey]+'</b> · '+f.major+'/'+f.sub+'</div>'
+        +'<div class="top"><span class="age">'+a+' anos</span><span class="span">'+mA+' '+y1+' → '+mA+' '+(y1+1)+' <span class="chev">▾</span></span></div>'
+        +'<div class="row"><b>Casa '+p.houseN+' · '+p.sign+'</b> · Senhor: <b>'+PT_NAME[p.lordKey]+'</b> · '+f.major+(f.sub&&f.sub!=='—'?'/'+f.sub:'')+'</div>'
         +'<div class="row">'+synthYear(a,p,f)+'</div>'
         +'<div class="full" data-open="0"></div></div>';
     }
@@ -189,8 +190,8 @@ function renderRetro(dateStr,evtTxt){
     +'<button class="btn" data-ev="2">muito</button><button class="btn" data-ev="1">parcialmente</button><button class="btn" data-ev="0">não</button>'
     +'<span class="mono" id="retro-saved">'+(EVAL[key]!==undefined?('avaliado: '+['não','parcialmente','muito'][EVAL[key]]):'')+'</span></div></div>';
   $('retro-body').querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{
-    EVAL[key]=+b.dataset.ev; localStorage.setItem('ag_eval',JSON.stringify(EVAL));
-    $('retro-saved').textContent='avaliado: '+['não','parcialmente','muito'][EVAL[key]]+' (salvo localmente)';
+    EVAL[key]=+b.dataset.ev; const gravou=guardaGravar('ag_eval',JSON.stringify(EVAL));
+    $('retro-saved').textContent='avaliado: '+['não','parcialmente','muito'][EVAL[key]]+(gravou?' (salvo neste navegador)':' (não foi salvo)');
   });
 }
 
@@ -256,59 +257,50 @@ function rsHousesRank(R){
 
 /* ---------- roda zodiacal ---------- */
 const ROMANO_RV=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-function rsWheelSVG(R,S){
-  const svg=$('rs-wheel'); const W=(svg&&svg.clientWidth)||620, mob=W<520;
-  const H=W, CX=W/2, CY=H/2, RAD=Math.PI/180;
-  const M=W/2, u=M/300;                                // escala única
-  const fs=(v,min)=>Math.max(min==null?6.5:min,Math.round(v*u*10)/10);
-  const rZod=M-fs(26,16), rZin=rZod-fs(24,16), rPl=rZin-fs(26,18),
-        rHou=rPl-fs(26,18), rHin=Math.round(M*0.31), rCore=rHin;
-  const GR='143,220,182';                              // verde do retorno
-  const ang=L=>180+(L-R.ascLon);                       // ASC à esquerda
-  const P=(L,r)=>{const a=ang(L)*RAD;return [CX+r*Math.cos(a), CY-r*Math.sin(a)];};
-  let s='<defs><filter id="rsg" x="-50%" y="-50%" width="200%" height="200%">'
-    +'<feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-    +'<radialGradient id="rsc"><stop offset="0%" stop-color="#0a1310"/><stop offset="100%" stop-color="#05080b"/></radialGradient></defs>';
-  const circ=(r,st,w)=>'<circle cx="'+CX+'" cy="'+CY+'" r="'+r+'" fill="none" stroke="'+st+'" stroke-width="'+(w||1)+'"/>';
-  // apenas dois trilhos: a faixa zodiacal e o limite interno das casas
-  s+=circ(rZod,'rgba(255,255,255,0.202)')+circ(rZin,'rgba(255,255,255,0.139)');
-  // divisões dos signos (só as 12 fronteiras, sem ticks de grau)
-  for(let i=0;i<12;i++){const L=i*30, [x1,y1]=P(L,rZod), [x2,y2]=P(L,rZin);
-    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="rgba(255,255,255,0.155)"/>';}
-  // glifos dos signos no meio da faixa
-  for(let i=0;i<12;i++){const L=i*30+15, [x,y]=P(L,(rZod+rZin)/2), f=fs(14,10);
-    s+='<text x="'+x+'" y="'+(y+f*0.35)+'" text-anchor="middle" font-size="'+f+'" fill="rgba(226,236,232,.62)">'+(SIGN_GLYPHS[i]||'')+'︎</text>';}
-  // cúspides: eixos marcados, demais apenas insinuadas
-  for(let h=0;h<12;h++){
-    const L=R.chart.cusps[h], ax=(h%3===0);
-    const [x1,y1]=P(L,rHin), [x2,y2]=P(L,ax?rZin:rHou);
-    s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="rgba(255,255,255,'+(ax?'.42':'.14')+')" stroke-width="'+(ax?1.2:1)+'"/>';
-    const Lm=R.chart.cusps[h]+adiff(R.chart.cusps[h],R.chart.cusps[(h+1)%12])/2;
-    const [mx,my]=P(Lm,rHin+fs(11,8)), f=fs(10,7.5);
-    s+='<text x="'+mx+'" y="'+(my+f*0.35)+'" text-anchor="middle" font-size="'+f+'" font-family="IBM Plex Mono" fill="rgba(226,236,232,.40)">'+(h+1)+'</text>';}
-  // arco verde na casa mais ativada — único acento do desenho
-  const rank=rsHousesRank(R);
-  if(rank.length){const h=rank[0].h-1, L0=R.chart.cusps[h], L1=R.chart.cusps[(h+1)%12];
-    const a0=ang(L0)*RAD, a1=ang(L0+adiff(L0,L1))*RAD, rr=rZin-fs(5,3);
-    const [x0,y0]=[CX+rr*Math.cos(a0),CY-rr*Math.sin(a0)], [x1,y1]=[CX+rr*Math.cos(a1),CY-rr*Math.sin(a1)];
-    s+='<path d="M'+x0+' '+y0+' A'+rr+' '+rr+' 0 0 0 '+x1+' '+y1+'" fill="none" stroke="rgba('+GR+',.8)" stroke-width="'+fs(2.4,1.6)+'" stroke-linecap="round" filter="url(#rsg)"/>';}
-  // planetas: só o disco e o glifo, sem hastes
-  REV_PL.forEach(k=>{ if(!R.chart.pts[k])return;
-    const L=R.chart.pts[k].lon, [x,y]=P(L,rPl), on=k===R.planetKey||k===R.ascRuler;
-    const rd=fs(11.5,8), f=fs(12,9);
-    s+='<circle cx="'+x+'" cy="'+y+'" r="'+rd+'" fill="#08100d" stroke="rgba('+GR+','+(on?'.7':'.2')+')"'+(on?' filter="url(#rsg)"':'')+'/>'
-      +'<text x="'+x+'" y="'+(y+f*0.35)+'" text-anchor="middle" font-size="'+f+'" fill="'+(on?'#a8e6c4':'rgba(226,236,232,.66)')+'">'+(PT_GLYPH[k]||'')+'︎</text>';});
-  // ângulos: apenas os nomes, na periferia
-  [['ASC',R.ascLon],['MC',R.chart.mc],['DSC',n360(R.ascLon+180)],['IC',n360(R.chart.mc+180)]].forEach(([nm,L])=>{
-    const [x,y]=P(L,rZod+fs(13,9)), f=fs(8.5,6.5);
-    s+='<text x="'+x+'" y="'+(y+f*0.35)+'" text-anchor="middle" font-size="'+f+'" font-family="IBM Plex Mono" letter-spacing="'+Math.max(.8,1.4*u)+'" fill="rgba(226,236,232,.45)">'+nm+'</text>';});
-  // núcleo enxuto: glifo do planeta do retorno e seu nome
-  s+='<circle cx="'+CX+'" cy="'+CY+'" r="'+rCore+'" fill="url(#rsc)" stroke="rgba(255,255,255,0.093)"/>';
-  const fG=fs(46,24), fN=fs(10.5,8);
-  s+='<text x="'+CX+'" y="'+(CY+fG*0.14)+'" text-anchor="middle" font-size="'+fG+'" fill="#a8e6c4">'+(PT_GLYPH[R.planetKey]||'')+'︎</text>';
-  s+='<text x="'+CX+'" y="'+(CY+fG*0.14+fN*2.1)+'" text-anchor="middle" font-size="'+fN+'" font-family="IBM Plex Mono" letter-spacing="'+Math.max(1.2,2*u)+'" fill="rgba(226,236,232,.55)">'+PT_NAME[R.planetKey].toUpperCase()+'</text>';
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  return s;
+function rsWheelSVG(R){
+  /* a mesma roda do mapa natal; acesos: a casa 1 da revolução, onde o
+     período começa, e a casa em que o regente dela está */
+  return rodaSVG({asc:R.ascLon,mc:R.chart.mc,cusps:R.chart.cusps,pts:R.chart.pts,
+    sel:R.ascRuler,regidas:[1],mora:R.ascRulerRevHouse,toque:false,
+    centro:PT_GLYPH[R.planetKey],titulo:'mapa da revolução '+R.label.toLowerCase()});
+}
+/* A leitura de primeiro nível, na ordem de Döşer (cap. 11): a casa natal em
+   que o Ascendente da revolução cai; o regente dele, no natal e no ano; o
+   que está na casa 1 e nos ângulos; e se a profecção confirma. */
+function rsLeituraHTML(R,S){
+  const agora=Date.now(), vig=R.start<=agora&&(!R.end||R.end>agora), a0=R.start.getUTCFullYear();
+  const per=vig?({solar:'Este ano',lunar:'Este mês'}[R.kind]||'Este ciclo')
+    :R.kind==='lunar'?'O mês de '+fdate(R.start):(R.kind==='solar'?'O ano de ':'O ciclo de ')+a0;
+  const h=R.ascNatalHouse, L=R.ascRuler, m=R.ascRulerRevNatalHouse||R.ascRulerNatalHouse, nat=NATAL.pts[L];
+  const naCasa=n=>REV_PL.filter(k=>R.chart.pts[k]&&R.houseOfRev(R.chart.pts[k].lon)===n);
+  const nomes=a=>ltLista(a.map(k=>ltPl(k)));
+  const sobre=REV_PL.filter(k=>k!==L&&NATAL.pts[k]&&R.ascRulerRevLon!=null&&adiff(R.ascRulerRevLon,NATAL.pts[k].lon)<=3)
+    .sort((x,y)=>adiff(R.ascRulerRevLon,NATAL.pts[x].lon)-adiff(R.ascRulerRevLon,NATAL.pts[y].lon))[0];
+  const passo=(rot,txt)=>'<li><b>'+rot+'</b><p>'+txt+'</p></li>';
+  const um=naCasa(1), ang=[10,7,4].map(n=>[n,naCasa(n)]).filter(x=>x[1].length);
+  const quem=[pessoaDaCasa(m),pessoaDaCasa(h)].filter(Boolean).map(x=>x.rotulo).filter((x,i,a)=>a.indexOf(x)===i);
+  /* a solar é o ano: abre pelo mesmo juízo de Hoje e de Tempo, por extenso */
+  /* a fase curta pode virar no meio do ano, e com ela o juízo. No ano em que se está, vale a
+     mesma data de Hoje e de Tempo; em outro ano, um mês depois do retorno */
+  const cabe=x=>x>=R.start&&(!R.end||x<R.end), jaz=new Date();
+  const JA=R.kind==='solar'?juizoDoAno(cabe(CURSOR)?CURSOR:cabe(jaz)?jaz:new Date(+R.start+30*DAY)):null;
+  let o='<div class="rv-simp"><h3 class="rs-frase">'+(JA?juizoFraseHTML(JA):per+' abre por <em>'+LT_CURTO[h]+'</em>'
+    +(m!==h?' e puxa para <em>'+LT_CURTO[m]+'</em>':'')+'.')+'</h3>'
+    +(JA?'<div class="jz">'+juizoTexto(JA).map(p=>'<p><b>'+p.rot+'</b>'+p.txt.replace(/^(Comecemos pela parte difícil|Consideremos os atenuantes|Logo)[.:] /,'').replace(/^./,x=>x.toUpperCase())+'</p>').join('')
+      +'<details class="dob"><summary>Os testemunhos, casa por casa</summary>'+juizoTestemunhos(JA)+'</details></div><h4 class="rs-h">Como a revolução fala</h4>':'')
+    +'<ol class="rs-passos">'
+    +passo('Onde começa','O Ascendente da revolução está a '+rodaGrau(R.ascLon)+' de '+R.ascSignNm+'. '+revOnde(R.ascLon).replace(/^Cai/,'Esse grau cai').replace(/sua casa (\d+)/,'sua casa $1 natal')+'.'
+      /* limite do motor, medido contra o Swiss Ephemeris */
+      +(R.kind==='saturnina'?' Saturno anda tão devagar que o instante do retorno tem folga: este Ascendente pode estar até 4° fora do lugar.':''))
+    +passo('Regente desse Ascendente',R.ascSignNm+' é signo '+ltDe(L)+'. Nesta revolução, '+ltPl(L)+' cai na sua casa '+m+' natal'
+      +(sobre?', junto '+({sun:'do seu Sol',moon:'da sua Lua'}[sobre]||'de '+PT_NAME[sobre]+' do nascimento'):'')+'.')
+    +(nat?passo('De onde vem','No nascimento, '+ltPl(L)+' mora na casa '+nat.h
+      +(ruledHouses(L).length?' e rege '+(ruledHouses(L).length>1?'as ':'a ')+ltCasas(ruledHouses(L)):'')+': esses assuntos entram junto.'):'')
+    +passo('O que aparece primeiro',(um.length?cap1(nomes(um))+(um.length>1?' estão':' está')+' na casa 1 da revolução.':'Nenhum planeta na casa 1 da revolução.')
+      +(ang.length?' Nos outros ângulos: '+ltLista(ang.map(x=>nomes(x[1])+' na '+x[0]))+'.':''))
+    +(R.noAngulo&&R.noAngulo.length?passo('Contatos nos ângulos',R.noAngulo.slice(0,4).map(c=>cap1(c.inverso?c.revNm+' cai a '+jzGrau(c.orb)+' do seu '+c.alvoNm:ltPl(c.rev)+' está a '+jzGrau(c.orb)+' do seu '+(c.ang===180?(c.alvo==='asc'?'Descendente':'Fundo do Céu'):c.alvoNm))).join('. ').replace(/do seu (Lua|Vênus)/g,'da sua $1')+'.'):'')
+    +(quem.length?'<li><b>Quem pode entrar</b><p>'+cap1(ltLista(quem))+'.</p></li>':'')+'</ol></div>';
+  return o;
 }
 
 /* ============================================================
@@ -332,18 +324,16 @@ const RV_PERG={
   11:['Com quem quero caminhar neste ciclo?','Que projeto de futuro me move?','O que espero do grupo a que pertenço?'],
   12:['Do que preciso me recolher para descansar?','O que me sabota sem que eu perceba?','Que silêncio me faria bem?']};
 function rvKey(R){return 'agx_rv_'+RS_KIND+'_'+(R&&R.start?R.start.toISOString().slice(0,10):'x');}
-function rvLoad(R,campo){try{return JSON.parse(localStorage.getItem(rvKey(R)+'_'+campo)||'null');}catch(e){return null;}}
-function rvSave(R,campo,v){try{localStorage.setItem(rvKey(R)+'_'+campo,JSON.stringify(v));}catch(e){}}
+function rvLoad(R,campo){return guardaLer(rvKey(R)+'_'+campo,null);}
+function rvSave(R,campo,v){return guardaGravar(rvKey(R)+'_'+campo,JSON.stringify(v));}
 
 function renderRS(){
   if(typeof NATAL==='undefined'||!NATAL){if($('rs-resumo'))$('rs-resumo').innerHTML=emptyState();return;}
   if($('rs-kinds'))$('rs-kinds').innerHTML=REV_KINDS.map(k=>{
-    const per=k.per<40?'Mensal':k.per<400?'Anual':(Math.round(k.per/365.25)+' anos');
-    return '<button class="rvty'+(k.id===RS_KIND?' on':'')+'" data-rsk="'+k.id+'">'
-      +'<span class="rvty-g">'+(PT_GLYPH[k.key]||'')+'︎</span>'
-      +'<span class="rvty-b"><b>'+k.label+'</b></span><em>'+per+'</em></button>';}).join('');
+    const per=k.per<40?'todo mês':k.per<400?'todo ano':('a cada '+Math.round(k.per/365.25)+' anos');
+    return '<button class="nchip'+(k.id===RS_KIND?' on':'')+'" data-rsk="'+k.id+'" title="'+per+'"><i>'+(PT_GLYPH[k.key]||'')+'\uFE0E</i>'+k.label+'</button>';}).join('');
   const d=rsCursor(), R=revolutionFor(RS_KIND,d), S=tempoState(d), K=REV_BY_ID[RS_KIND];
-  if($('rs-dica'))$('rs-dica').textContent='O retorno '+K.label.toLowerCase()+' mostra '+K.campo+'.';
+  if($('rs-dica'))$('rs-dica').textContent=K.o+' Mostra '+K.campo+'.';
   if(!R){ ['rs-resumo','rs-fatos','rs-cards','rs-natal','rs-perg','rs-passos','rs-notas']
       .forEach(i2=>{if($(i2))$(i2).innerHTML='';});
     if($('rs-wheel'))$('rs-wheel').innerHTML='';
@@ -353,30 +343,19 @@ function renderRS(){
   const nb=rsNeighbors(R,3), sel=$('rs-year'), lab=$('rs-year-k');
   const curto=K.per<40;
   if(lab)lab.textContent=curto?'Mês':'Ano';
-  if($('rs-sub'))$('rs-sub').textContent='mapa de estudo · '+fdate(R.start)+(R.end?(' – '+fdate(R.end)):'');
+  if($('rs-sub'))$('rs-sub').textContent='De '+fdate(R.start)+(R.end?(' a '+fdate(R.end)):'')+'.';
   if(sel){sel.innerHTML=nb.map(x=>{
       const d0=x.R.start;
-      const txt=curto?(MESES[d0.getUTCMonth()]+' '+d0.getUTCDate()+', '+d0.getUTCFullYear())
-        :(d0.getUTCFullYear()+(x.R.end&&x.R.end.getUTCFullYear()!==d0.getUTCFullYear()?(' – '+x.R.end.getUTCFullYear()):''))
-          +' · '+fdate(d0);
+      const txt=curto?fdate(d0)
+        :(d0.getUTCFullYear()+(x.R.end&&x.R.end.getUTCFullYear()!==d0.getUTCFullYear()?(' a '+x.R.end.getUTCFullYear()):''));
       return '<option value="'+d0.getTime()+'"'+(x.rel==='atual'?' selected':'')+'>'+txt+'</option>';}).join('');
     sel.onchange=()=>{RS_CURSOR=new Date(+sel.value+DAY);renderRS();};}
   const pv=$('rs-prev'),nx=$('rs-next');
   if(pv)pv.onclick=()=>rsStep(-1); if(nx)nx.onclick=()=>rsStep(1);
-  $('rs-wheel').innerHTML=rsWheelSVG(R,S);
+  $('rs-wheel').innerHTML=rsWheelSVG(R);
+  if($('rs-leg'))$('rs-leg').textContent='No centro, o planeta que retorna. Em vermelho, a casa 1 da revolução; em claro, a casa onde '+ltPl(R.ascRuler)+', regente dela, está.';
 
-  /* 01 · resumo do ciclo */
-  /* palavras-chave: a matéria das casas ativadas, mais o signo e o planeta do retorno */
-  const tags=[...new Set(
-    [R.ascNatalHouse,S&&S.profHouse].filter(Boolean).map(h=>HOUSE_TAG[h]).join('; ')
-      .split(/[,;]\s*|\s+e\s+/).map(x=>x.trim()).filter(Boolean)
-      .concat([R.ascSignNm,PT_NAME[R.planetKey]]))].slice(0,6);
-  $('rs-resumo').innerHTML='<p class="rv-lead">O período tende a se manifestar '
-    +prep('por',HOUSE_TAG[R.ascNatalHouse])+', com o Ascendente do retorno em '+R.ascSignNm
-    +' caindo '+prep('em',ordinal(R.ascNatalHouse))+' natal.</p>'
-    +'<p class="rv-lead2">'+cap1(HOUSE_THEME[R.ascNatalHouse])+'.</p>'
-    +'<div class="rv-kw"><span>palavras-chave</span><div>'
-    +tags.map(t=>'<i>'+t+'</i>').join('')+'</div></div>';
+  $('rs-resumo').innerHTML=rsLeituraHTML(R,S);
 
   /* 03 · os fatos do mapa da revolução */
   const rulerNat=NATAL.pts[R.ascRuler];
@@ -479,27 +458,6 @@ function renderRS(){
     cap1(HOUSE_THEME[R.ascNatalHouse])+'.',
     'É o ambiente onde o período tende a se manifestar (Ascendente do retorno).',
     escopo+'esses assuntos convergem com '+temas([S&&S.profHouse,S&&S.occLord])+'.');
-  /* ---------- leitura simples da revolução ----------
-     Duas ou três frases em português comum, antes dos cartões: que
-     assunto o ano abre, por onde, e quem pode estar em causa. O que
-     manda é onde o regente do Ascendente da revolução cai NAS CASAS
-     NATAIS nesta revolução — não onde ele está no natal. */
-  const casaAno=R.ascRulerRevNatalHouse||R.ascRulerNatalHouse;
-  const quem=(typeof pessoaDaCasa==='function')?pessoaDaCasa(casaAno):null;
-  const quemAsc=(typeof pessoaDaCasa==='function')?pessoaDaCasa(R.ascNatalHouse):null;
-  const simples='<div class="rv-simp">'
-    +'<p><b>O ano abre por '+casaTag(R.ascNatalHouse)+'.</b> '
-      +cap1(HOUSE_THEME[R.ascNatalHouse])+'.</p>'
-    +'<p>Quem conduz o ano é '+PT_NAME[R.ascRuler]+', e nesta revolução ele cai em '
-      +casaTag(casaAno)+' — é para aí que o ano tende a puxar'
-      +(R.ascRulerDivergente?(' (no mapa de nascimento ele está em '
-         +casaTag(R.ascRulerNatalHouse)+', que aqui é só o pano de fundo)'):'')+'.</p>'
-    +((quem||quemAsc)?('<p>Pode envolver '
-      +[quem,quemAsc].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i)
-        .map(x=>x.rotulo).filter((x,i,a)=>a.indexOf(x)===i).join(' e ')
-      +'.</p>'):'')
-    +'</div>';
-  if($('rs-resumo'))$('rs-resumo').insertAdjacentHTML('afterbegin',simples);
   $('rs-cards').innerHTML=cards;
 
   /* 06 · perguntas para refletir */
@@ -522,9 +480,9 @@ function renderRS(){
     +'placeholder="Ideias para o ciclo…">'+esc(notas)+'</textarea>'
     +'<span class="rv-sv" id="rv-sv"></span>';
   const ta=$('rv-nt');
-  if(ta)ta.oninput=()=>{rvSave(R,'notas',ta.value);
-    const sv=$('rv-sv'); if(sv){sv.textContent='salvo';clearTimeout(ta._t);
-      ta._t=setTimeout(()=>{sv.textContent='';},1600);}};
+  if(ta)ta.oninput=()=>{const ok=rvSave(R,'notas',ta.value);
+    const sv=$('rv-sv'); if(sv){sv.textContent=ok?'salvo':'não foi salvo';clearTimeout(ta._t);
+      if(ok)ta._t=setTimeout(()=>{sv.textContent='';},1600);}};
   const inp=$('rv-np'), add=$('rv-addp');
   const novo=()=>{const v=(inp.value||'').trim(); if(!v)return;
     const L=rvLoad(R,'passos')||[]; L.push({t:v,ok:false}); rvSave(R,'passos',L); renderRS();};
@@ -560,49 +518,31 @@ function temperament(){return TEMPER_CACHE||(TEMPER_CACHE=temperEngine());}
 /* 1 · painel executivo do temperamento (síntese · diagrama · qualidades) */
 const QICON={quente:'🜂',frio:'🜄',seco:'🜃','úmido':'🜁'};
 function temperDiagram(T,size){
-  const W=size||460, C=W/2, R=W/2-76, TAU=Math.PI*2;
-  const AU='240,207,142', BL='143,184,234';
-  // eixos: quente(topo) · seco(direita) · frio(baixo) · úmido(esquerda)
-  const v={quente:T.quente,seco:T.seco,frio:T.frio,'úmido':T.umido};
-  const ordem=['quente','seco','frio','úmido'];
-  const P=(i,r)=>[C+r*Math.sin(i/4*TAU), C-r*Math.cos(i/4*TAU)];
-  let s='<defs><filter id="tdglow" x="-60%" y="-60%" width="220%" height="220%">'
-    +'<feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-    +'<linearGradient id="tdfill" x1="0" y1="0" x2="0" y2="1">'
-    +'<stop offset="0%" stop-color="rgba('+AU+',.55)"/><stop offset="100%" stop-color="rgba('+AU+',.20)"/></linearGradient></defs>';
-  // anéis concêntricos discretos
-  [1,.78,.56,.34].forEach((f,i)=>{s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R*f)+'" fill="none" '
-    +'stroke="rgba(255,255,255,'+(i===0?'.3':'.12')+')"'+(i===0?'':' stroke-dasharray="2 6"')+'/>';});
-  // arco dourado externo (assinatura visual)
-  s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R+16)+'" fill="none" stroke="rgba('+AU+',.30)" stroke-width="1.2" '
-    +'stroke-dasharray="'+(TAU*(R+16)*.62)+' '+(TAU*(R+16))+'" transform="rotate(-118 '+C+' '+C+')"/>';
-  // cruz dos eixos
-  s+='<line x1="'+C+'" y1="'+(C-R)+'" x2="'+C+'" y2="'+(C+R)+'" stroke="rgba(255,255,255,0.109)"/>'
-    +'<line x1="'+(C-R)+'" y1="'+C+'" x2="'+(C+R)+'" y2="'+C+'" stroke="rgba(255,255,255,0.109)"/>';
-  // polígono das quatro qualidades
-  const pts=ordem.map((q,i)=>P(i,R*Math.max(.08,v[q]/100)).join(',')).join(' ');
-  s+='<polygon points="'+pts+'" fill="url(#tdfill)" stroke="rgba('+AU+',.9)" stroke-width="1.4" filter="url(#tdglow)"/>';
-  ordem.forEach((q,i)=>{const [x,y]=P(i,R*Math.max(.08,v[q]/100));
-    s+='<circle cx="'+x+'" cy="'+y+'" r="3.6" fill="rgba('+AU+',.95)"/>';});
-  // nós rotulados
-  ordem.forEach((q,i)=>{
-    const [x,y]=P(i,R), quente=(q==='quente'||q==='seco');
-    const col=q==='quente'?'#d98a6a':q==='frio'?'#7fa8d8':q==='seco'?'#dcb877':'#7fc8d8';
-    s+='<circle cx="'+x+'" cy="'+y+'" r="19" fill="#0a0f1c" stroke="rgba(255,255,255,0.248)"/>'
-      +'<text x="'+x+'" y="'+(y+6)+'" text-anchor="middle" font-size="16" fill="'+col+'">'+QICON[q]+'</text>';
-    const [lx,ly]=P(i,R+(i%2?52:42));
-    s+='<text x="'+lx+'" y="'+(ly+4)+'" text-anchor="middle" font-size="11" font-family="Inter" '
-      +'letter-spacing="2.2" fill="'+col+'">'+q.toUpperCase()+'</text>';
-  });
-  return '<svg class="tdiag" viewBox="0 0 '+W+' '+W+'">'+s+'</svg>';
+  const W=size||460, C=W/2, R=W/2-78, TAU=Math.PI*2;
+  /* quente (topo), seco (direita), frio (baixo), úmido (esquerda) */
+  const v={quente:T.quente,seco:T.seco,frio:T.frio,'úmido':T.umido}, ordem=['quente','seco','frio','úmido'];
+  const P=(i,r)=>[(C+r*Math.sin(i/4*TAU)).toFixed(1),(C-r*Math.cos(i/4*TAU)).toFixed(1)];
+  const alto=ordem.filter(q=>v[q]>=50);
+  let s='';
+  [1,.75,.5,.25].forEach((f,i)=>{s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R*f)+'" fill="none" stroke="rgba(239,229,208,'+(i?'.12':'.34')+')"/>';});
+  s+='<path d="M'+C+' '+(C-R)+'V'+(C+R)+'M'+(C-R)+' '+C+'H'+(C+R)+'" stroke="rgba(239,229,208,.14)"/>'
+    +'<polygon points="'+ordem.map((q,i)=>P(i,R*Math.max(.08,v[q]/100)).join(',')).join(' ')+'" fill="rgba(214,58,48,.34)" stroke="#F0705F" stroke-width="2" stroke-linejoin="round"/>';
+  ordem.forEach((q,i)=>{ const [x,y]=P(i,R*Math.max(.08,v[q]/100)), [lx,ly]=P(i,R+(i%2?44:26)), on=alto.includes(q);
+    s+='<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="#F0705F"/>'
+      +'<text x="'+lx+'" y="'+(+ly+(i===0?0:i===2?14:-3))+'" text-anchor="middle" font-size="17" font-weight="'+(on?600:400)+'" fill="'+(on?'#EFE5D0':'#CBBFA8')+'">'+cap1(q)+'</text>'
+      +(i%2?'<text x="'+lx+'" y="'+(+ly+17)+'" text-anchor="middle" font-size="16" fill="'+(on?'#F0705F':'#CBBFA8')+'">'+Math.round(v[q])+'%</text>'
+           :'<text x="'+(+lx+(q==='quente'?48:36))+'" y="'+(+ly+(i===0?0:14))+'" font-size="16" fill="'+(on?'#F0705F':'#CBBFA8')+'">'+Math.round(v[q])+'%</text>');});
+  return '<svg class="tdiag" viewBox="0 0 '+W+' '+W+'" role="img" aria-label="as quatro qualidades do temperamento">'+s+'</svg>';
 }
 /* ---------- abas internas do Perfil ---------- */
 let PF_TAB='temp';
-const PF_TABS=[['temp','Temperamento'],['psi','Perfil psicológico'],['saude','Saúde']];
+const PF_TODAS=[['temp','Temperamento'],['psi','Perfil psicológico'],['saude','Estudo privado']];
 function renderPerfilTabs(){
   const bar=$('pf-tabs'); if(!bar)return;
+  /* saúde só no Técnico, e fora do papel: é estudo de quem lê, não texto de cliente */
+  const PF_TABS=PF_TODAS.filter(x=>x[0]!=='saude'||modoTecnico()); if(!PF_TABS.some(x=>x[0]===PF_TAB))PF_TAB='temp';
   bar.innerHTML=PF_TABS.map(([id,l])=>'<button class="pf-tab'+(PF_TAB===id?' on':'')+'" data-pftab="'+id+'">'+l+'</button>').join('');
-  PF_TABS.forEach(([id])=>{const el=$('pf-'+id); if(el)el.hidden=(PF_TAB!==id);});
+  PF_TODAS.forEach(([id])=>{const el=$('pf-'+id); if(el)el.hidden=(PF_TAB!==id);});
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-pftab]');
@@ -623,39 +563,16 @@ function renderTemp(){
   const {T,A}=profileData(true);
   if(!T){$('temp-body').innerHTML=emptyState();return;}
   const D=(typeof RU_TEMP!=='undefined')?RU_TEMP[T.humor]:null;
-  const entrada=(ico,rot,txt)=>'<div class="tq-e"><span class="tq-i">'+ico+'</span>'
-    +'<div><em>'+rot+'</em><p>'+txt+'</p></div></div>';
-  const esq='<h3 class="tq-h">Seu temperamento pende ao <b>'+T.humor+'</b>.</h3>'
-    +'<p class="tq-lead">Seu temperamento é predominantemente <b>'+T.humor+'</b>, com ênfase nas '
-      +'qualidades <b>'+T.poloH+'</b> e <b>'+T.poloD+'</b>. '+cap1(HUMOR_TXT[T.humor])+'.</p>'
-    +entrada('✒','em poucas palavras', D?D.virtudes:(cap1(HUMOR_TXT[T.humor])+'.'))
-    +entrada('❖','o que isso significa',
-      'O par dominante é '+T.poloH+' e '+T.poloD+': '+QUAL_SENTIDO[T.poloH]+'; e '
-      +QUAL_SENTIDO[T.poloD]+'. É esse cruzamento, e não um rótulo, que define o quadrante.')
-    +entrada('⚖','como ler os eixos',
-      'Os dois eixos — quente × frio e seco × úmido — são independentes, e cada um soma 100% por si. '
-      +'Por isso os quatro números não se somam entre si: descrevem duas balanças separadas.')
-    +entrada('→','próximo perfil: '+T.secundario,
-      'O quadrante vizinho é o <b>'+T.secundario+'</b> ('+(HUMOR_QUAD[T.secundario]||'')+'), '
-      +'para onde o tipo tende a escorregar quando a qualidade dominante afrouxa'
-      +(HUMOR_TXT[T.secundario]?('. Nesse registro, '+HUMOR_TXT[T.secundario]):'')+'.');
-  const qcard=(q,v)=>'<div class="tq-q"><span class="tq-qh" style="color:'+QUAL_COR[q]+'">'
-    +QICON[q]+' '+q.toUpperCase()+'</span><b>'+v+'%</b>'
-    +'<div class="tq-qt"><i style="width:'+v+'%;background:'+QUAL_COR[q]+'"></i></div>'
-    +'<p>'+cap1(QUAL_SENTIDO[q])+'.</p></div>';
-  const dir='<div class="tq-kick">✦ seu mapa das qualidades</div>'
-    +'<div class="tq-diag">'+temperDiagram(T)+'</div>'
-    +'<div class="tq-qs">'+qcard('quente',T.quente)+qcard('frio',T.frio)
-      +qcard('seco',T.seco)+qcard('úmido',T.umido)+'</div>'
-    +'<div class="tq-conf"><span class="tq-ci">⛨</span>'
-      +'<div class="tq-cv"><em>confiança do veredito</em>'
-      +'<span><b>'+T.conf+'%</b><i>· '+T.confLabel+'</i></span></div>'
-      +'<p>Mede a concordância entre os testemunhos do mapa, não a intensidade do temperamento.</p></div>';
-  const quad=Object.keys(HUMOR_QUAD).map(h=>'<div class="tq-hq'+(h===T.humor?' on':'')+'">'
-    +'<span>'+HUMOR_ICO[h]+'</span><div><b>'+h.toUpperCase()+'</b><em>'+HUMOR_QUAD[h]+'</em></div></div>').join('');
-  $('temp-body').innerHTML=
-     '<div class="tq2"><div class="tq-l">'+esq+'</div><div class="tq-r">'+dir+'</div></div>'
-    +'<div class="tq-quads">'+quad+'</div>'
+  const contra=T.contra.length;
+  const num=['Nenhum testemunho','Um testemunho','Dois testemunhos','Três testemunhos','Quatro testemunhos','Cinco testemunhos','Seis testemunhos'][contra]||contra+' testemunhos';
+  $('temp-body').innerHTML='<div class="rs-top tq"><div>'
+      +'<p class="tp-lead">O seu temperamento pende ao <em>'+T.humor+'</em>: '+T.poloH+' e '+T.poloD+'.</p>'
+      +'<p>'+(D?D.virtudes:cap1(HUMOR_TXT[T.humor])+'.')+'</p>'
+      +(D?'<p class="tq-som">'+D.sombras+'</p>':'')
+      +'<p class="tq-som">Quando essa qualidade afrouxa, o tipo tende a escorregar para o '+T.secundario+' ('+(HUMOR_QUAD[T.secundario]||'').toLowerCase().replace(' + ',' e ')+').</p>'
+      +'<p class="tq-conf2"><b>Confiança '+T.confLabel+', '+T.conf+'%.</b> '+(contra?num+(contra>1?' do mapa apontam':' do mapa aponta')+' para outro lado.':'Todos os testemunhos do mapa concordam.')+'</p>'
+    +'</div><figure class="nt-roda">'+temperDiagram(T)
+      +'<figcaption>Dois eixos separados: quente e frio somam 100%, seco e úmido também.</figcaption></figure></div>'
     +temperFundoHTML(T)+quickReadHTML(T,A);
 }
 const QUAL_SENTIDO={
@@ -664,7 +581,7 @@ const QUAL_SENTIDO={
   seco:'separa, define e endurece — o que mantém forma e distingue uma coisa da outra',
   'úmido':'une, dissolve e amolece — o que mistura, adapta e recebe a forma do outro'};
 function tsec(t,sub,corpo){
-  return '<section class="tps2"><h4>'+t+(sub?('<span>'+sub+'</span>'):'')+'</h4>'+corpo+'</section>';
+  return '<details class="dob"><summary>'+t+(sub?(': '+sub):'')+'</summary><div>'+corpo+'</div></details>';
 }
 function temperFundoHTML(T){
   const D=(typeof RU_TEMP!=='undefined')?RU_TEMP[T.humor]:null;
@@ -672,7 +589,7 @@ function temperFundoHTML(T){
   let h='<div class="tpdeep">';
 
   /* 1 · as quatro qualidades, em três colunas */
-  h+='<section class="tq-quatro"><h3>As quatro qualidades</h3>'
+  h+='<details class="dob"><summary>As quatro qualidades e como ler os dois eixos</summary>'
     +'<div class="tq-3">'
       +'<div><p class="tq-sub">Dois eixos independentes, cada um normalizado em 100%.</p>'
         +'<p class="tp-p">O temperamento não é um rótulo: é o cruzamento de dois eixos. '
@@ -680,15 +597,15 @@ function temperFundoHTML(T){
         +'quanto ele separa ou mistura. Cada eixo soma 100% por si, e o quadrante em que os dois '
         +'se cruzam dá o humor. No seu caso, o par dominante é <b>'+T.poloH+' e '+T.poloD
         +'</b> — daí o quadrante <b>'+T.humor+'</b>.</p></div>'
-      +'<div><p class="tq-ex">'+QICON.quente+' eixo quente × frio '+QICON.frio+'</p>'
-        +'<p class="tp-p">'+cap1(QUAL_SENTIDO.quente)+'; frio '+QUAL_SENTIDO.frio+'. '
+      +'<div><p class="tq-ex">Eixo quente e frio</p>'
+        +'<p class="tp-p">'+cap1(QUAL_SENTIDO.quente)+'; o frio '+QUAL_SENTIDO.frio+'. '
         +'Um representa gasto de energia para fora; o outro, poupança para dentro. '
         +'Aqui, <b>'+T.quente+'% quente</b> contra <b>'+T.frio+'% frio</b>.</p></div>'
-      +'<div><p class="tq-ex">'+QICON.seco+' eixo seco × úmido '+QICON['úmido']+'</p>'
-        +'<p class="tp-p">'+cap1(QUAL_SENTIDO.seco)+'; úmido '+QUAL_SENTIDO['úmido']+'. '
+      +'<div><p class="tq-ex">Eixo seco e úmido</p>'
+        +'<p class="tp-p">'+cap1(QUAL_SENTIDO.seco)+'; o úmido '+QUAL_SENTIDO['úmido']+'. '
         +'Um mantém forma, estrutura e distinção; o outro mistura, adapta e recebe forma. '
         +'Aqui, <b>'+T.seco+'% seco</b> contra <b>'+T.umido+'% úmido</b>.</p></div>'
-    +'</div></section>';
+    +'</div></details>';
 
   /* 2 · o humor, em doutrina */
   if(D) h+=tsec('O humor '+T.humor,'segundo a doutrina dos quatro humores',
@@ -750,17 +667,16 @@ function quickReadHTML(T,A){
     'Traço mais marcado: '+fortes[0].frase.replace(/^Inclina-se\s+/,'').replace(/^\w/,c=>c.toUpperCase()),
     'Em seguida vêm '+fortes[1].name.split('–')[fortes[1].pos>=50?0:1].toLowerCase()
       +' e '+fortes[2].name.split('–')[fortes[2].pos>=50?0:1].toLowerCase()+'.'];
-  return '<details class="card pf-quick" open><summary><span class="kicker" style="margin:0">leitura rápida</span>'
-    +'<b>três frases literais</b></summary><div class="pf-cb">'
+  return '<details class="dob"><summary>Os três traços mais marcados</summary><div class="pf-cb">'
     +rapida.map(f=>'<p>'+f+'</p>').join('')+'</div></details>';
 }
 /* 5 · os 48 eixos — cartões de família + trilhos ao abrir */
 const FAM_ORDEM=['físico','emocional','mental','comportamental'];
 const FAM_INFO={
- 'físico':{t:'Físico',i:'🜂',d:'Força, energia, resistência, vitalidade e estrutura corporal.',c:'#8fbf9a'},
- 'emocional':{t:'Emocional',i:'♡',d:'Sensibilidade, reatividade, equilíbrio e expressividade.',c:'#d98a8a'},
- 'mental':{t:'Mental',i:'◈',d:'Raciocínio, clareza, foco, aprendizado e memória.',c:'#8fa8d8'},
- 'comportamental':{t:'Comportamental',i:'✦',d:'Ações, hábitos, disciplina, adaptação e decisões.',c:'#dcb877'}};
+ 'físico':{t:'Físico',d:'Força, energia, resistência, vitalidade e estrutura corporal.'},
+ 'emocional':{t:'Emocional',d:'Sensibilidade, reatividade, equilíbrio e expressividade.'},
+ 'mental':{t:'Mental',d:'Raciocínio, clareza, foco, aprendizado e memória.'},
+ 'comportamental':{t:'Comportamental',d:'Ações, hábitos, disciplina, adaptação e decisões.'}};
 let AX_FAM=null;
 function axisCardHTML(a){
   const esq=a.pos>=50, polo=esq?a.poloA:a.poloB, v=esq?a.pos:100-a.pos;
@@ -780,8 +696,7 @@ function axisCardHTML(a){
 function famCardsHTML(A){
   return '<div class="famgrid">'+FAM_ORDEM.map(f=>{const I=FAM_INFO[f], n=A.filter(a=>a.fam===f).length;
     return '<button class="famc'+(AX_FAM===f?' on':'')+'" data-fam="'+f+'">'
-      +'<span class="famc-i" style="color:'+I.c+'">'+I.i+'</span>'
-      +'<span class="famc-b"><b>'+I.t+'</b><em>'+I.d+'</em><i style="color:'+I.c+'">'+n+' eixos</i></span>'
+      +'<span class="famc-b"><b>'+I.t+'</b><em>'+I.d+'</em><i>'+n+' eixos</i></span>'
       +'<span class="famc-x">›</span></button>';}).join('')+'</div>';
 }
 function renderPers(){
@@ -789,8 +704,7 @@ function renderPers(){
   const {T,A}=profileData();
   const q=($('ax-search')&&$('ax-search').value||'').toLowerCase();
   const sort=($('ax-sort')&&$('ax-sort').value)||'dom';
-  let html='<div class="secth"><span class="secth-i">✦</span><h3>48 eixos</h3>'
-    +'<span class="secth-l">'+(AX_FAM?FAM_INFO[AX_FAM].t:'quatro famílias de doze')+'</span></div>'
+  let html='<p class="tp-lead">Quarenta e oito traços, em quatro famílias.</p>'
     +famCardsHTML(A);
   // trilhos da família aberta (ou da busca)
   let L=A.filter(a=>(!q||a.name.toLowerCase().includes(q))&&(!AX_FAM||a.fam===AX_FAM));
@@ -800,8 +714,7 @@ function renderPers(){
   if(AX_FAM||q) html+='<div class="axgrid">'+L.map(axisCardHTML).join('')+'</div>';
   else html+='<p class="note axhint">Escolha uma família acima para abrir os doze eixos, ou use a busca.</p>';
   // fundamento técnico dos eixos
-  html+='<details class="card pf-fund"><summary><span class="kicker" style="margin:0">fundamento técnico</span>'
-    +'<b>como os 48 eixos são calculados</b></summary>'
+  html+='<details class="dob"><summary>Como os 48 eixos são calculados</summary>'
     +'<div class="pf-cb">'
     +'<div class="pf-cr"><span>Marcadores</span>Cada eixo soma marcadores próprios (Ascendente, regente, Lua, planetas indicados, Senhor da Genitura, modalidades, elementos, casas e estrelas). Casas e estrelas entram como modificadores, nunca como prova isolada.</div>'
     +'<div class="pf-cr"><span>Posição e confiança</span>A posição é a média ponderada das direções; a confiança combina concordância direcional (75%) e volume de testemunhos (25%). Confiança alta com posição perto do meio significa que os testemunhos concordam em que não há inclinação — não que faltem dados.</div>'
@@ -829,28 +742,19 @@ function cfgTermosHTML(){
   const T=(typeof termosEstado==='function')?termosEstado():null;
   const F=(typeof fusoEstado==='function')?fusoEstado():null;
   if(!T)return '';
-  return '<div class="card cfg"><div class="kicker">Termos e fuso</div>'
-    +'<p class="note" style="margin-top:0">O sistema de limites escolhido aparece '
-    +'em toda leitura que use termos — dignidades, recepções, Senhor da Genitura, '
+  return '<details class="dob cfg" open><summary>Tábua de termos e fuso</summary>'
+    +'<p class="pb-nota">A tábua escolhida vale para todas as leituras: dignidades, recepções, Senhor da Genitura, '
     +'Oikodespotes, revoluções e trânsitos.</p>'
-    +'<div class="cfg-r"><span>Sistema de termos</span>'
-      +'<select id="cfg-termos">'
-      +T.disponiveis.map(x=>'<option value="'+x.id+'"'+(x.id===T.emUso?' selected':'')
-        +'>'+x.nome+'</option>').join('')
-      +(T.pendente?('<option disabled>'+T.pendente.nome+' — pendente</option>'):'')
-      +'</select><i>em uso: '+T.nome+'</i></div>'
+    +'<label class="cfg-l"><span>Tábua de termos</span><select id="cfg-termos">'
+      +T.disponiveis.map(x=>'<option value="'+x.id+'"'+(x.id===T.emUso?' selected':'')+'>'+x.nome+'</option>').join('')
+      +(T.pendente?('<option disabled>'+T.pendente.nome+' (ainda não conferidos)</option>'):'')
+      +'</select></label>'
     +(T.aviso?('<p class="note alerta">'+T.aviso+'</p>'):'')
-    +(T.pendente?('<p class="note">'+T.pendente.porQue+'</p>'):'')
-    +'<p class="note">'+T.nota+'</p>'
-    +'<div class="cfg-r"><span>Comparar sistemas</span>'
-      +'<button class="btn" id="cfg-termos-cmp">Ver imagem × tábua anterior</button>'
-      +'<i></i></div>'
-    +'<div id="cfg-termos-tab"></div>'
-    +(F?('<div class="cfg-r"><span>Fuso do mapa</span>'
-      +'<button class="btn" id="cfg-fuso">'+(F.definido?F.tz:'definir fuso')+'</button>'
-      +'<i>'+(F.definido?'usado para recortar os dias':'não definido')+'</i></div>'
-      +(F.aviso?('<p class="note">'+F.aviso+'</p>'):'')):'')
-    +'</div>';
+    +(F?('<div class="cfg-l"><span>Fuso do mapa</span><button class="bt-l" id="cfg-fuso">'+(F.definido?enFusoNome(F.tz):'Definir fuso')+'</button></div>'
+      +(F.aviso?('<p class="pb-nota">'+F.aviso+'</p>'):'')):'')
+    +'<button class="lk" id="cfg-termos-cmp">Conferir a tábua grau a grau</button><div id="cfg-termos-tab"></div>'
+    +'<p class="pb-nota">'+T.nota+'</p>'+(T.pendente?('<p class="pb-nota">'+T.pendente.porQue+'</p>'):'')
+    +'</details>';
 }
 function cfgLigarTermos(el){
   const sel=el.querySelector('#cfg-termos');
@@ -902,28 +806,41 @@ function cfgTermosComparaHTML(){
     +(n?('Divergem em '+n+' signo(s), marcado(s) com ≠. '+(D?D.nota:''))
        :'Coincidem em todos os signos.')+'</p></div>';
 }
+function cfgEscolasHTML(){
+  return '<details class="dob cfg" open><summary>Onde os livros discordam</summary>'
+    +'<p class="pb-nota">O app usa casas de Placidus com a regra dos 5° e termos de Ptolomeu. Nestes dois pontos, a escolha é sua. Trocar reabre a página.</p>'
+    +Object.keys(ESCOLAS).map(q=>{const E=ESCOLAS[q],v=escola(q);
+      return '<label class="cfg-l"><span>'+E.nome+'</span><select data-escola="'+q+'">'+Object.keys(E.ops).map(o=>'<option value="'+o+'"'+(o===v?' selected':'')+'>'+E.ops[o]+'</option>').join('')+'</select></label>'
+        +'<p class="pb-nota">'+E.nota+'</p>';}).join('')+'</details>';
+}
+let CFG_T=0;
 function renderConfig(){
   const el=$('config-body'); if(!el)return;
-  const grp=(tit,sub,obj,lbls,defs)=>'<div class="card cfg"><div class="kicker">'+tit+'</div>'
-    +'<p class="note" style="margin-top:0">'+sub+'</p>'
-    +Object.keys(lbls).map(k=>'<div class="cfg-r"><span>'+lbls[k]+'</span>'
-      +'<input type="range" min="0" max="5" step="0.5" value="'+obj[k]+'" data-cfg="'+tit+':'+k+'">'
-      +'<b>'+obj[k]+'</b><i>padrão '+defs[k]+'</i></div>').join('')
-    +'</div>';
-  el.innerHTML=grp('tw','Pesos do temperamento — hierarquia dos testemunhos (quente/frio × seco/úmido).',CFG.tw,CFG_LBL.tw,CFG_DEF.tw)
-    +grp('cw','Pesos da convergência — ordenam promessas e o ranking de planetas acionados.',CFG.cw,CFG_LBL.cw,CFG_DEF.cw)
-    +cfgTermosHTML()
-    +'<div class="toolrow"><button class="btn" id="cfg-reset">Restaurar padrões</button>'
-    +'<span class="note">As mudanças aplicam na hora e ficam salvas neste navegador.</span></div>';
+  const grp=(id,tit,sub,obj,lbls,defs)=>'<details class="dob cfg"><summary>'+tit+'</summary>'
+    +'<p class="pb-nota">'+sub+'</p>'
+    +Object.keys(lbls).map(k=>'<label class="cfg-r"><span>'+lbls[k]+'</span>'
+      +'<input type="range" min="0" max="5" step="0.5" value="'+obj[k]+'" data-cfg="'+id+':'+k+'">'
+      +'<b>'+String(obj[k]).replace('.',',')+'</b><i>de fábrica: '+String(defs[k]).replace('.',',')+'</i></label>').join('')
+    +'</details>';
+  el.innerHTML=cfgTermosHTML()+cfgEscolasHTML()
+    +grp('tw','Peso de cada testemunho no temperamento','Quanto cada ponto do mapa conta para quente ou frio, seco ou úmido.',CFG.tw,CFG_LBL.tw,CFG_DEF.tw)
+    +grp('cw','Peso de cada técnica na previsão','Quanto cada técnica conta na ordem das promessas e dos planetas acionados.',CFG.cw,CFG_LBL.cw,CFG_DEF.cw)
+    +'<div class="cfg-f"><button class="bt-l" id="cfg-reset">Voltar aos pesos de fábrica</button>'
+    +'<span class="pb-nota">As mudanças valem na hora e ficam só neste navegador.</span></div>';
   cfgLigarTermos(el);
+  el.querySelectorAll('[data-escola]').forEach(x=>{x.onchange=()=>escolaDefinir(x.dataset.escola,x.value);});
   el.querySelectorAll('[data-cfg]').forEach(inp=>{
     inp.oninput=function(){
       const [g,k]=this.dataset.cfg.split(':');
-      CFG[g][k]=+this.value; this.nextElementSibling.textContent=this.value;
-      cfgSave(); cfgApply();
+      CFG[g][k]=+this.value; this.nextElementSibling.textContent=this.value.replace('.',',');
+      clearTimeout(CFG_T); CFG_T=setTimeout(()=>{cfgSave();cfgApply();},180);  /* recalcula quando a mão para */
     };});
   const rb=$('cfg-reset');
-  if(rb)rb.onclick=()=>{CFG=JSON.parse(JSON.stringify(CFG_DEF));cfgSave();cfgApply();renderConfig();};
+  if(rb)rb.onclick=()=>{
+    const antes=JSON.stringify(CFG); if(antes===JSON.stringify(CFG_DEF))return;
+    CFG=JSON.parse(JSON.stringify(CFG_DEF));cfgSave();cfgApply();renderConfig();
+    $('cfg-reset').insertAdjacentHTML('afterend','<button class="bt-l" id="cfg-volta">Desfazer</button>');
+    $('cfg-volta').onclick=()=>{CFG=JSON.parse(antes);cfgSave();cfgApply();renderConfig();}; };
 }
 function cfgApply(){
   if(typeof NATAL==='undefined'||!NATAL)return;

@@ -42,6 +42,7 @@ const REV_KINDS=[
 const REV_BY_ID=Object.fromEntries(REV_KINDS.map(k=>[k.id,k]));
 let REV_SEL='solar';
 const REV_CACHE={};
+const REV_CICLOS={};    // por retorno: ciclos já achados, para não procurar de novo a cada data
 
 function revKinds(){return REV_KINDS.filter(k=>!k.off);}
 /* ---------- lugar do retorno ----------
@@ -57,7 +58,7 @@ function revLocalGet(kindId,startMs){
 }
 function revLocalSet(kindId,startMs,v){
   try{const k=revLocalKey(kindId,startMs);
-    if(v)localStorage.setItem(k,JSON.stringify(v)); else localStorage.removeItem(k);}catch(e){}
+    if(v)guardaGravar(k,JSON.stringify(v)); else localStorage.removeItem(k);}catch(e){}
 }
 function revPlaceNatal(){
   const p=(typeof STATE!=='undefined'&&STATE.natal&&STATE.natal.place)||null;
@@ -86,10 +87,23 @@ function revBisect(key,Ln,ta,tb){
   }
   return (ta+tb)/2;
 }
+/* Sol e Lua nunca retrogradam: passam uma vez por ciclo, sempre avançando.
+   Acha-se a passagem por aproximação, sem varrer o ano dia a dia; o
+   resultado é o mesmo, a menos de um segundo. */
+function revPassagensDiretas(key,Ln,t0,t1,per){
+  const porMs=360/(per*DAY), out=[];
+  let t=t0+n360(-revDiff(key,t0,Ln))/porMs;
+  for(;t<=t1+DAY;t+=per*DAY){
+    for(let i=0;i<20;i++){ const e=-revDiff(key,t,Ln)/porMs; t+=e; if(Math.abs(e)<200)break; }
+    if(t>=t0&&t<=t1)out.push({t,sentido:'direta'});
+  }
+  return out;
+}
 /* passagens no intervalo [t0,t1], em ordem cronológica.
    sentido: 'direta' quando o planeta cruza avançando; 'retrograda'
    quando cruza recuando. */
 function revPassagens(key,Ln,t0,t1,per){
+  if(key==='sun'||key==='moon')return revPassagensDiretas(key,Ln,t0,t1,per);
   const passo=Math.max(0.2,per/120)*DAY;          // metade do passo anterior
   const out=[];
   let tA=t0, fA=revDiff(key,tA,Ln);
@@ -130,7 +144,9 @@ function revolutionFor(kindId,date){
   if(typeof Astronomy==='undefined')return null;
   const nat=NATAL.pts[K.key]; if(!nat)return null;
   const Ln=nat.lon, T=date.getTime();
-  const startMs=revStartBefore(K.key,Ln,T,K.per);
+  const ckc=K.key+'§'+Ln+'§'+BIRTH, ciclos=REV_CICLOS[ckc]||(REV_CICLOS[ckc]=[]);
+  const ja=ciclos.find(c=>T>=c.ini&&T<c.ate);
+  const startMs=ja?ja.ini:revStartBefore(K.key,Ln,T,K.per);
   if(startMs==null)return null;
   const pl=revPlace(kindId,startMs); if(!pl)return null;
   const ck=kindId+'@'+Math.round(startMs/60000)+'@'+pl.lat.toFixed(3)+','+pl.lon.toFixed(3);
@@ -146,6 +162,8 @@ function revolutionFor(kindId,date){
      deste retorno até a próxima passagem direta pelo mesmo grau, já
      fora da janela de vaivém. */
   const seguintes=revPassagens(K.key,Ln,startMs+janela,startMs+K.per*1.8*DAY,K.per);
+  const depoisDeste=contatosGrau.concat(seguintes).find(p=>p.t>startMs+60000);
+  if(!ja&&depoisDeste)ciclos.push({ini:startMs,ate:depoisDeste.t});
   const proxDireta=seguintes.find(p=>p.sentido==='direta');
   const endMs=proxDireta?proxDireta.t:(seguintes.length?seguintes[seguintes.length-1].t:null);
   let ch;
@@ -181,7 +199,15 @@ function revolutionFor(kindId,date){
             :(typeof ruledHouses==='function'?ruledHouses(al.k):[]),
           revRege:(typeof ruledHouses==='function'?ruledHouses(k):[])});break;} }
     });});
-  contatos.sort((a,b)=>a.orb-b.orb);
+  /* o inverso também conta: ângulo da revolução em cima de planeta natal */
+  [['asc','o Ascendente da revolução',ch.asc],['dsc','o Descendente da revolução',n360(ch.asc+180)],['mc','o Meio do Céu da revolução',ch.mc],['ic','o Fundo do Céu da revolução',n360(ch.mc+180)]]
+    .forEach(([g,nm,lon])=>REV_PL.forEach(k=>{ if(!NATAL.pts[k])return; const o=adiff(lon,NATAL.pts[k].lon);
+      if(o<=3)contatos.push({rev:g,revNm:nm,alvo:k,alvoNm:PT_NAME[k],ang:0,cls:'conj',gl:'☌',orb:o,inverso:true,
+        revNatalHouse:houseInNatal(lon),alvoNatalHouse:NATAL.pts[k].h,alvoRege:ruledHouses(k),revRege:[]}); }));
+  /* ângulo primeiro, depois o orbe: a lista ordenada só pelo orbe deixava
+     de fora Saturno a 1° do Ascendente */
+  const noAngulo=c=>c.inverso||((c.alvo==='asc'||c.alvo==='mc')&&(c.ang===0||c.ang===180));
+  contatos.sort((a,b)=>noAngulo(b)-noAngulo(a)||a.orb-b.orb);
 
   const R={
     kind:kindId, K, label:K.label, sigla:K.sigla, planetKey:K.key,
@@ -204,7 +230,7 @@ function revolutionFor(kindId,date){
       &&houseInNatal(ch.pts[ascRuler].lon)!==NATAL.pts[ascRuler].h),
     planetRevHouse:ch.pts[K.key]?houseInRev(ch.pts[K.key].lon):null,
     planetNatalHouseNow:ch.pts[K.key]?houseInNatal(ch.pts[K.key].lon):null,
-    overlay, repeats, contatos:contatos.slice(0,6), local, localProprio, startMs,
+    overlay, repeats, contatos:contatos.slice(0,8), noAngulo:contatos.filter(noAngulo), local, localProprio, startMs,
     aspectos:revAsp, aspectosNatais:natAsp,
     passagens:contatosGrau,
     temRetrogrado:contatosGrau.some(p=>p.sentido==='retrograda'),

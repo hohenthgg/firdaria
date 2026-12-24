@@ -22,7 +22,7 @@ function tpY(){
     return (typeof typology==='function'&&A&&A.length)?typology(A):null;
   }catch(e){return null;}
 }
-const tpSec=(t,c)=>'<section class="tps"><h3>'+t+'</h3>'+c+'</section>';
+const tpSec=(t,c)=>'<details class="dob"><summary>'+t+'</summary><div class="tps">'+c+'</div></details>';
 const tpNote='<p class="pf-aviso">Estimativa derivada do padrão global do mapa (48 eixos) — aproximação auditável, nunca diagnóstico. O tipo verdadeiro se confirma por observação.</p>';
 
 /* ============ MBTI e Sociônica ============
@@ -37,15 +37,7 @@ const tpNote='<p class="pf-aviso">Estimativa derivada do padrão global do mapa 
 /* ============ ENEAGRAMA ============ */
 function tpENN(){
   const Y=tpY(); let h='';
-  if(Y){
-    h+='<div class="card tpe"><div class="kicker">seu tipo estimado</div>'
-      +'<div class="tpe-h"><b>Tipo '+Y.enn+' · '+(typeof ENN_NOME!=='undefined'?ENN_NOME[Y.enn]:'')+'</b>'
-      +'<em>'+((typeof ENN!=='undefined'&&ENN[Y.enn])?ENN[Y.enn].frase:'')+'</em></div>'
-      +'<p class="np-sub">alternativa: tipo '+Y.ennAlt+'</p>'
-      +(typeof tipCalcHTML==='function'?('<details class="np-int"><summary>Como foi estimado</summary>'+tipCalcHTML(Y,'enn')+'</details>'):'')
-      +tpNote+'</div>';
-    if(typeof perfilENN==='function')h+='<div class="card">'+perfilENN(Y)+'</div>';
-  }
+  if(Y&&typeof perfilENN==='function')h+=perfilENN(Y);
   h+=tpSec('O que o Eneagrama descreve',
     '<div class="tpx"><b>Motivação, não comportamento</b><p>O Eneagrama não classifica o que você faz, mas POR QUE faz: nove padrões de atenção que se formaram como defesa na infância. Dois tipos podem agir igual por motivos opostos — o tipo é o motivo.</p></div>'
     +'<div class="tpx"><b>Padrão de atenção</b><p>Cada tipo tem um foco involuntário (Palmer): o 1 nota o erro, o 2 nota a necessidade alheia, o 6 nota o risco. O que a atenção seleciona vira o mundo em que a pessoa vive.</p></div>'
@@ -84,6 +76,17 @@ const DISC_FATORES=[
   ['S','Estabilidade','como você lida com ritmo e mudança.','Percebe-se mais fraco que um ambiente favorável: coopera. Constante, paciente, leal, bom ouvinte; motiva-se por segurança e harmonia; medo de fundo: perda da estabilidade. Sob pressão vira resistência passiva a qualquer mudança; em equipe, é quem sustenta o combinado — e quem menos avisa quando está sobrecarregado.'],
   ['C','Conformidade','como você lida com regras, método e qualidade.','Percebe-se mais fraco que um ambiente hostil: protege-se pela precisão. Criterioso, analítico, exigente consigo; motiva-se por fazer certo; medo de fundo: a crítica ao próprio trabalho. Sob pressão vira perfeccionismo paralisante; em equipe, é o controle de qualidade — e o gargalo, quando o padrão vira fim.']];
 const DISC_DE_HUMOR={'colérico':'D','sanguíneo':'I','fleumático':'S','melancólico':'C'};
+function discFiguraSVG(f1,f2){
+  /* linhas: mais forte (cima) e mais fraco; colunas: hostil e favorável */
+  const Q=[['D','Dominância',0,0],['I','Influência',1,0],['C','Conformidade',0,1],['S','Estabilidade',1,1]];
+  return '<svg class="tdiag" viewBox="0 0 420 420" role="img" aria-label="os quatro fatores do DISC">'
+    +Q.map(([k,n,c,l])=>{const x=34+c*180, y=34+l*180, on=k===f1, meio=k===f2&&f2!==f1;
+      return '<rect x="'+x+'" y="'+y+'" width="172" height="172" rx="12" fill="'+(on?'#D63A30':meio?'rgba(214,58,48,.22)':'none')+'" stroke="'+(on?'#D63A30':meio?'#F0705F':'rgba(239,229,208,.26)')+'"/>'
+        +'<text x="'+(x+86)+'" y="'+(y+92)+'" text-anchor="middle" font-size="46" font-family="Cormorant Garamond" font-weight="600" fill="'+(on||meio?'#FBF5E6':'#CBBFA8')+'">'+k+'</text>'
+        +'<text x="'+(x+86)+'" y="'+(y+124)+'" text-anchor="middle" font-size="16" fill="'+(on?'#FBF5E6':'#CBBFA8')+'">'+n+'</text>';}).join('')
+    +'<g font-size="15" fill="#A99D88" text-anchor="middle"><text x="120" y="22">ambiente hostil</text><text x="300" y="22">ambiente favorável</text>'
+    +'<text transform="translate(20 120) rotate(-90)">mais forte</text><text transform="translate(20 300) rotate(-90)">mais fraco</text></g></svg>';
+}
 function tpDISC(){
   let est='';
   try{
@@ -91,12 +94,12 @@ function tpDISC(){
     if(T){
       const f1=DISC_DE_HUMOR[T.humor], f2=DISC_DE_HUMOR[T.secundario];
       const F1=DISC_FATORES.find(x=>x[0]===f1), F2=DISC_FATORES.find(x=>x[0]===f2);
-      est='<div class="card tpe"><div class="kicker">seu perfil estimado</div>'
-        +'<div class="tpe-h"><b>'+f1+(f2&&f2!==f1?('/'+f2):'')+'</b>'
-        +'<em>'+F1[1]+(f2&&f2!==f1?(' com '+F2[1].toLowerCase()):'')+'</em></div>'
-        +'<p class="np-sub">Derivado do temperamento humoral ('+T.humor+(T.secundario?(' com fundo '+T.secundario):'')
-        +'), pela correspondência clássica colérico→D, sanguíneo→I, fleumático→S, melancólico→C.</p>'
-        +tpNote+'</div>';
+      est='<div class="rs-top tq"><div>'
+        +'<p class="tp-lead">O seu mapa sugere um perfil de <em>'+F1[1].toLowerCase()+'</em>'+(f2&&f2!==f1?(', com '+F2[1].toLowerCase()):'')+'.</p>'
+        +'<p>'+F1[3]+'</p>'
+        +'<p class="tq-conf2"><b>De onde vem.</b> Do temperamento: '+T.humor+(T.secundario?(', com fundo '+T.secundario):'')
+        +'. A correspondência é colérico com D, sanguíneo com I, fleumático com S e melancólico com C. É uma estimativa: a observação confirma ou desmente.</p>'
+        +'</div><figure class="nt-roda">'+discFiguraSVG(f1,f2)+'<figcaption>Duas perguntas: o ambiente me ajuda ou me resiste? Eu me sinto mais forte ou mais fraco que ele?</figcaption></figure></div>';
     }
   }catch(e){}
   return est
@@ -125,11 +128,13 @@ function tpSOCOA(){
     const asc=(typeof NATAL!=='undefined'&&NATAL)?NATAL.rulers[1]:null;
     if(lord){
       const t=SOCOA[lord];
-      est='<div class="card tpe"><div class="kicker">seu tipo estimado</div>'
-        +'<div class="tpe-h"><b>'+t.n+'</b><em>pelo Senhor da Genitura: '+PT_NAME[lord]+'</em></div>'
-        +'<p class="np-sub">'+t.d+'</p>'
-        +(asc&&asc!==lord?('<p class="np-sub">Tipo secundário pelo regente do Ascendente: <b>'+SOCOA[asc].n+'</b>.</p>'):'')
-        +tpNote+'</div>';
+      
+      est='<div class="rs-top tq"><div>'
+        +'<p class="tp-lead">O seu tipo planetário é o <em>'+t.n.toLowerCase()+'</em>.</p>'
+        +'<p>'+t.d+'</p>'
+        +(asc&&asc!==lord?('<p class="tq-som">Em segundo plano, o '+SOCOA[asc].n.toLowerCase()+': '+PT_NAME[asc]+' é o regente do Ascendente.</p>'):'')
+        +'<p class="tq-conf2"><b>De onde vem.</b> '+(lord==='moon'?'A Lua':lord==='sun'?'O Sol':PT_NAME[lord])+' é o Senhor da Genitura, o planeta com mais força neste mapa. É uma estimativa: a observação confirma ou desmente.</p>'
+        +'</div><figure class="nt-roda">'+rodaSVG({asc:NATAL.asc,mc:NATAL.mc,cusps:NATAL.cusps,pts:NATAL.pts,sel:lord,toque:false,titulo:'o seu mapa, com o planeta dominante aceso'})+'</figure></div>';
     }
   }catch(e){}
   return est
@@ -160,31 +165,43 @@ const TP_CURTO={
   fontes:'Fontes'
 };
 const TP_PRINCIPAIS=(typeof TIP_SECOES!=='undefined'?TIP_SECOES.length:0);
-function tpRender(id){
-  if(typeof TIP_SECOES!=='undefined'){
-    const S=TIP_SECOES.find(x=>x[0]===id);
-    if(S)return S[2]();
-  }
-  const outros={enn:tpENN,disc:tpDISC,socoa:tpSOCOA,guia:tpGUIA};
-  return outros[id]?outros[id]():'';
+function tpSecao(id){
+  const S=(typeof TIP_SECOES!=='undefined')?TIP_SECOES.find(x=>x[0]===id):null;
+  try{return S?S[2]():'';}catch(e){console.error('tipologias',e);return '<p class="note">Não foi possível montar esta seção.</p>';}
 }
+const tpEhDobra=id=>typeof TIP_DOBRAS!=='undefined'&&TIP_DOBRAS.some(x=>x[0]===id);
+function tpRender(id){
+  const outros={enn:tpENN,disc:tpDISC,socoa:tpSOCOA,guia:tpGUIA};
+  return outros[id]?outros[id]():tpSecao('visao');
+}
+/* Cinco fichas, uma por sistema. As partes do MBTI e da Sociônica são
+   dobras dentro da primeira (TIP_DOBRAS). */
+const TP_FICHAS=[['visao','MBTI e Sociônica'],['enn','Eneagrama'],['disc','DISC'],['socoa','Socoa'],['guia','Guia']];
 function renderTipos(){
   const bar=$('tp-tabs'), body=$('tp-body'); if(!bar||!body)return;
-  if(!TP_TABS.some(x=>x[0]===TP_TAB))TP_TAB=TP_TABS[0][0];
-  bar.innerHTML=TP_TABS.map(([id,lab],i)=>
-    (i===TP_PRINCIPAIS&&TP_PRINCIPAIS?'<span class="tp-sep" aria-hidden="true"></span>':'')
-    +'<button class="tp-tab'+(TP_TAB===id?' on':'')+'" data-tptab="'+id+'">'
-      +'<span class="tp-lg">'+lab+'</span>'
-      +'<span class="tp-ct">'+(TP_CURTO[id]||lab)+'</span>'
-    +'</button>').join('');
+  if(tpEhDobra(TP_TAB)){TIP_ABERTAS.add(TP_TAB);TP_TAB='visao';}
+  if(!TP_FICHAS.some(x=>x[0]===TP_TAB))TP_TAB='visao';
+  bar.className='nchips tp-tabs'; bar.setAttribute('role','group'); bar.setAttribute('aria-label','sistema de tipologia');
+  bar.innerHTML=TP_FICHAS.map(([id,lab])=>'<button class="nchip tp-tab'+(TP_TAB===id?' on':'')+'" aria-pressed="'+(TP_TAB===id)+'" data-tptab="'+id+'">'+lab+'</button>').join('');
   try{
     body.innerHTML=tpRender(TP_TAB);
-  }catch(e){console.error('tipologias',e);body.innerHTML='<p class="note">não foi possível montar esta seção.</p>';}
+  }catch(e){console.error('tipologias',e);body.innerHTML='<p class="note">Não foi possível montar esta seção.</p>';}
+}
+/* abre uma dobra e leva até ela */
+function tpAbrir(id){
+  TP_TAB=id; renderTipos();
+  const d=document.querySelector('[data-tipdob="'+id+'"]'); if(d)d.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function bindTipos(){
   const w=$('p-tipos'); if(!w)return;
+  /* a dobra só monta o conteúdo quando é aberta */
+  w.addEventListener('toggle',e=>{
+    const d=e.target, id=d.dataset&&d.dataset.tipdob; if(!id)return;
+    if(!d.open){TIP_ABERTAS.delete(id);return;}
+    TIP_ABERTAS.add(id); const c=d.lastElementChild; if(!c.innerHTML)c.innerHTML=tpSecao(id);
+  },true);
   w.addEventListener('click',e=>{
-    const b=e.target.closest&&e.target.closest('[data-tptab]');
+    const b=e.target.closest&&e.target.closest('button[data-tptab]');
     if(b){TP_TAB=b.dataset.tptab;renderTipos();window.scrollTo({top:0,behavior:'instant'});}
     const g=e.target.closest&&e.target.closest('[data-tpg]');
     if(g){TP_G=g.dataset.tpg;renderTipos();
@@ -192,7 +209,7 @@ function bindTipos(){
       if(a)a.scrollIntoView({behavior:'smooth',block:'start'});}
     /* ---- camada tipológica nova ---- */
     const sec=e.target.closest&&e.target.closest('[data-tipsec]');
-    if(sec){TP_TAB=sec.dataset.tipsec;renderTipos();window.scrollTo({top:0,behavior:'instant'});return;}
+    if(sec){tpAbrir(sec.dataset.tipsec);return;}
     const fn=e.target.closest&&e.target.closest('[data-tipfn]');
     if(fn){
       const v=fn.dataset.tipfn;

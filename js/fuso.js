@@ -54,10 +54,11 @@ function fusoEstado(){
 }
 
 /* deslocamento do fuso, em ms, no instante dado */
+const FUSO_DTF={};   // criar o formatador é caro, e ele é pedido milhares de vezes
 function fusoOffsetMs(tz, utcMs){
-  const dtf=new Intl.DateTimeFormat('en-US',{timeZone:tz, hour12:false,
+  const dtf=FUSO_DTF[tz]||(FUSO_DTF[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz, hour12:false,
     year:'numeric', month:'2-digit', day:'2-digit',
-    hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    hour:'2-digit', minute:'2-digit', second:'2-digit'}));
   const p={}; dtf.formatToParts(new Date(utcMs)).forEach(x=>{p[x.type]=x.value;});
   const h=(+p.hour)%24;   // en-US pode devolver 24 na meia-noite
   return Date.UTC(+p.year, (+p.month)-1, +p.day, h, +p.minute, +p.second)-utcMs;

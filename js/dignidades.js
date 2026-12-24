@@ -37,6 +37,9 @@ function faceLord(L){return CALD[(Math.floor(n360(L)/10)%36)%7];}
 const TRIPL={fogo:['sun','jupiter','saturn'],terra:['venus','moon','mars'],
   ar:['saturn','mercury','jupiter'],'água':['venus','mars','moon']};
 function triplLords(L,diurno){
+  if(escola('tripl')==='ptolomeu'){            /* Obert, p. 49: um regente de dia e um de noite; na água, Marte */
+    const e=SIGN_ELEM[signOf(L)]; if(e==='água')return ['mars','mars'];
+    const P=TRIPL[e]||[]; return diurno?[P[0],P[1]]:[P[1],P[0]]; }
   const T=TRIPL[SIGN_ELEM[signOf(L)]]||[];
   return diurno?[T[0],T[1],T[2]]:[T[1],T[0],T[2]];
 }
